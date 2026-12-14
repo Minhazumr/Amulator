@@ -8,3 +8,4 @@ Modes: render-only, emulator, device. Honest capability report.
 - Owner 21:01: build during idle/gated time; open source + donations, paid cloud later.
 Team: My Team Lead Engineer architecture, QA Engineer + Agent Testers x3 product/testing, UI Engineer minimal UI, DevOps packaging, Security review. Office idle quota for research/prototype chunks. Mizu verification.
 GitHub: repo Amulator, branches main (stable) + dev (work). Antigravity connected to GitHub for pushes/PRs.
+Tagline: Agentic-first, super-lite emulator for agents and humans.

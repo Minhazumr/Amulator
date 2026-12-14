@@ -3,13 +3,13 @@
 **Status:** Design Specification (v0.1 — Planned, not yet implemented)  
 **Related:** [CONCEPT.md](../CONCEPT.md), [ARCHITECTURE.md](./ARCHITECTURE.md)
 
-This document specifies the `render` mode bridge for Agentic Emulator: an off-device JVM runtime that renders Android Jetpack Compose and View screens, extracts compact semantic UI trees and structural diffs in a single pass, captures on-demand screenshots, and dispatches semantic actions without requiring a booted Android OS or hardware virtualization.
+This document specifies the `render` mode bridge for Amulator: an off-device JVM runtime that renders Android Jetpack Compose and View screens, extracts compact semantic UI trees and structural diffs in a single pass, captures on-demand screenshots, and dispatches semantic actions without requiring a booted Android OS or hardware virtualization.
 
 ---
 
 ## 1. Purpose & Honest Positioning
 
-`render` mode is the **fast, virtualization-free execution lane** in Agentic Emulator's unified three-mode contract (`render`, `emulator`, `device`).
+`render` mode is the **fast, virtualization-free execution lane** in Amulator's unified three-mode contract (`render`, `emulator`, `device`).
 
 - **Where `render` fits:** Sub-2-second (target) session startup and instant in-memory reset on restricted CI containers, low-RAM laptops, and tight agent edit-verify loops where UI semantics, navigation logic, state transitions, and layout checks matter more than OS/hardware fidelity.
 - **What `render` is NOT:** `render` is **not real Android**. It executes app JVM/ART-compatible Kotlin/Java bytecode against host framework shadows (`Robolectric`) or Android Studio `layoutlib` (`Paparazzi`), not the Linux kernel, Bionic libc, ART runtime, Binder IPC, or hardware GPU drivers.
@@ -34,7 +34,7 @@ This document specifies the `render` mode bridge for Agentic Emulator: an off-de
 ### 2.2 Recommendation: Primary + Fallback Combination
 
 - **Primary Engine — Robolectric + Compose UI Test Rule + Roborazzi/RNG:**
-  - **Justification:** Agentic Emulator requires an **interactive multi-step loop** (`launch` → `get_ui_tree` → `act` → `get_ui_tree(diff)` → `assert`), not merely static screenshot diffing. Robolectric provides `Activity`/`NavController` lifecycle, in-memory Room/SQLite, deterministic clock/locale shadows, and `SemanticsNode` inspection. Enabling Robolectric Native Graphics (`@GraphicsMode(NATIVE)`) via Roborazzi's capture pipeline provides real Skia-backed screenshots on demand from the exact same frame as the semantic tree.
+  - **Justification:** Amulator requires an **interactive multi-step loop** (`launch` → `get_ui_tree` → `act` → `get_ui_tree(diff)` → `assert`), not merely static screenshot diffing. Robolectric provides `Activity`/`NavController` lifecycle, in-memory Room/SQLite, deterministic clock/locale shadows, and `SemanticsNode` inspection. Enabling Robolectric Native Graphics (`@GraphicsMode(NATIVE)`) via Roborazzi's capture pipeline provides real Skia-backed screenshots on demand from the exact same frame as the semantic tree.
 - **Secondary / Stateless Fast-Lane — Paparazzi (`layoutlib`):**
   - **Justification:** When an app only needs stateless, single-screen `@Preview` or pure-Compose rendering (e.g., design-system components, or screens blocked by a Robolectric framework shadow gap), a `layoutlib` runner can render the composable without booting a Robolectric `Application` or shadow environment.
   - **Honest Constraint:** When the `layoutlib` lane is active, `capabilities` explicitly marks `interactive_actions`, `room_persistence`, and `activity_lifecycle` as unavailable (`MODE_CAPABILITY_GAP`).

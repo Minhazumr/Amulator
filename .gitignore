@@ -1,4 +1,4 @@
-# Agentic Emulator — git ignores
+# Amulator — git ignores
 # Heavy runtimes and system images are fetched per mode, never committed.
 
 # Android / emulator artifacts

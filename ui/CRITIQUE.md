@@ -1,4 +1,4 @@
-# Agentic Emulator UI directions
+# Amulator UI directions
 
 All tokenized CSS variables, real text, no AI renders. Agent-primary: semantic tree, MCP status, capability honesty, screenshot on demand.
 

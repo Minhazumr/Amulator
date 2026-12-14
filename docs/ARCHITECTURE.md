@@ -1,9 +1,9 @@
-# Agentic Emulator Architecture
+# Amulator Architecture
 
 **Status:** Architectural Specification (v0.1)  
 **Source Inputs:** [CONCEPT.md](../CONCEPT.md), [ui/CRITIQUE.md](../ui/CRITIQUE.md)
 
-Agentic Emulator is an Android testing runtime built **for AI agents first**, with a minimal secondary UI for humans. Instead of streaming raw video frames to multimodal models on every step, it exposes a structured MCP / RPC control plane centered on **semantic UI trees, state diffs, deterministic assertions, and on-demand screenshots**.
+Amulator is an Android testing runtime built **for AI agents first**, with a minimal secondary UI for humans. Instead of streaming raw video frames to multimodal models on every step, it exposes a structured MCP / RPC control plane centered on **semantic UI trees, state diffs, deterministic assertions, and on-demand screenshots**.
 
 ---
 
@@ -175,7 +175,7 @@ Before creating a session (and via an explicit `capabilities` probe), the engine
 
 ## 6. Security Model
 
-Agentic Emulator treats **APKs under test**, **AI agent inputs**, and **intercepted network traffic** as untrusted.
+Amulator treats **APKs under test**, **AI agent inputs**, and **intercepted network traffic** as untrusted.
 
 1. **Control Plane Isolation:**
    - MCP over `stdio` inherits process ownership; local HTTP/WebSocket control endpoints bind strictly to `127.0.0.1` (or `0600` Unix sockets) and require a per-session bearer token. No unauthenticated LAN exposure by default.
@@ -231,7 +231,7 @@ Keeping footprint predictable is a primary product constraint, especially for lo
 
 ## 9. Honest Limits
 
-Agentic Emulator prioritizes transparency over marketing claims. The following limits are inherent to the design and surfaced explicitly to both agents and humans:
+Amulator prioritizes transparency over marketing claims. The following limits are inherent to the design and surfaced explicitly to both agents and humans:
 
 1. **`render` Mode Is Not Real Android:**
    - Robolectric executes Android Java/Kotlin framework bytecode on the host JVM with shadow implementations. Native C/C++ NDK `.so` libraries, hardware codecs, camera HALs, real WebView Chromium rendering, Binder IPC across separate OS processes, and vendor ROM quirks **do not run accurately** in `render` mode.

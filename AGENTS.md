@@ -18,9 +18,7 @@ same standing as a human contributor and per-task permissions.
 - Capability limits stay visible: `render` is not real Android,
   `emulator` needs hardware virtualization, `device` has no VM
   snapshots. Do not soften these in docs or UI copy.
-- `LICENSE` is a placeholder note until the owner replaces it with
-  the full Apache-2.0 text. Do not describe the project as already
-  Apache-2.0-licensed in public-facing copy without that caveat.
+- `LICENSE` contains the full Apache-2.0 text.
 
 ## Code standards (owner mandate, stack-wide)
 

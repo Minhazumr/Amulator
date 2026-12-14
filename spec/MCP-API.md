@@ -1,16 +1,16 @@
-# Agentic Emulator — Agent API & MCP Specification
+# Amulator — Agent API & MCP Specification
 
 **Status:** Spec v0.1 Draft (design specification only; no server, driver, or runtime implementation exists yet)  
 **Machine-Readable Schema:** [`tools.schema.json`](./tools.schema.json) (JSON Schema Draft 2020-12)  
 **Related Context:** [`../CONCEPT.md`](../CONCEPT.md), [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)
 
-This document defines the Agentic Emulator MCP tool contract across all three execution modes: `render` (Robolectric JVM fallback), `emulator` (QEMU/crosvm + AOSP image), and `device` (physical device over ADB).
+This document defines the Amulator MCP tool contract across all three execution modes: `render` (Robolectric JVM fallback), `emulator` (QEMU/crosvm + AOSP image), and `device` (physical device over ADB).
 
 ---
 
 ## 1. Versioning & Compatibility
 
-- **Spec Version:** `0.1` (`0.1.0-draft`), aligned with `$id: https://agentic-emulator.dev/spec/v0.1/tools.schema.json`.
+- **Spec Version:** `0.1` (`0.1.0-draft`), aligned with `$id: https://amulator.dev/spec/v0.1/tools.schema.json`.
 - **MCP Protocol:** Targets Model Context Protocol JSON-RPC 2.0 (`protocolVersion: "2025-03-26"` or negotiated compatible MCP revision).
 - **Evolution Rules:**
   - **Tool surface freeze:** Exactly **11 tools** (`install`, `launch`, `tree`, `act`, `screenshot`, `logs`, `network`, `env`, `snapshot`, `reset`, `assert`). New behaviors are added via fields/enums, not ad-hoc tools.
@@ -20,7 +20,7 @@ This document defines the Agentic Emulator MCP tool contract across all three ex
 
 ## 2. Transport & Security Bindings
 
-Agentic Emulator exposes the same 11 tools over two local MCP transports:
+Amulator exposes the same 11 tools over two local MCP transports:
 
 1. **`stdio` (Default for Local Agents):**
    - Spawned as a child process of the MCP client (`agentic-emu mcp --mode auto|render|emulator|device`).
@@ -39,7 +39,7 @@ The tool surface intentionally has **no** separate `capabilities`, `start_sessio
 
 1. **MCP Handshake Probe (`initialize`):**
    - During MCP `initialize`, the client provides `clientInfo` (`name`, `version`), which populates `ActorIdentity` in audit logs.
-   - The server runs a non-destructive host/target probe (KVM/WHPX/HVF, cached AOSP images, JRE/Robolectric pack, `adb devices -l`) and returns the initial `CapabilityReport` inside the `initialize` result's `capabilities.experimental["agentic-emulator/capabilities"]` (and server `_meta.capability_report`).
+   - The server runs a non-destructive host/target probe (KVM/WHPX/HVF, cached AOSP images, JRE/Robolectric pack, `adb devices -l`) and returns the initial `CapabilityReport` inside the `initialize` result's `capabilities.experimental["amulator/capabilities"]` (and server `_meta.capability_report`).
    - No target process or VM is booted during `initialize`.
 2. **Implicit Session Creation (`install` or `launch` without `session_id`):**
    - Calling `install` or `launch` without `session_id` allocates a new `ses_<id>`, selects or validates `mode` (`auto` -> `emulator` if virt+image ready, else `device` if authorized ADB attached, else `render`), initializes the driver, and returns `session_id` + a fresh `capability_report`.

@@ -50,7 +50,7 @@ Full detail, including limits we will not hide, is in
   [`ui/index.html`](ui/index.html) combines the recommended direction:
   a Material You shell with a toggleable dark developer panel.
   All data in the mockups is sample data; no button talks to a device.
-- [`src/`](src/) and [`tests/`](tests/) — placeholders with READMEs
+- [`src/`](src/) and [`tests/`](tests/) — prototype stubs and tests; not a working emulator yet
   describing what will live there. No source code yet.
 
 ## Planned agent surface (spec only)
@@ -73,9 +73,7 @@ intended contract.
 
 ## License
 
-Intended license: Apache-2.0. See [`LICENSE`](LICENSE) — currently a
-placeholder note; the full license text must be added before any
-public release.
+License: Apache-2.0. See [`LICENSE`](LICENSE).
 
 ## Contributing
 

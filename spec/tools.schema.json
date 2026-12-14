@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agentic-emulator.dev/spec/v0.1/tools.schema.json",
-  "title": "Agentic Emulator MCP Tools Schema (v0.1 Draft)",
-  "description": "Draft 2020-12 JSON Schema for the 11 Agentic Emulator MCP tools, shared domain types, CapabilityReport, StructuredError / ErrorEnvelope, AuditRecord, and IdempotencyKey. Spec v0.1 draft; no implementation implied.",
+  "$id": "https://amulator.dev/spec/v0.1/tools.schema.json",
+  "title": "Amulator MCP Tools Schema (v0.1 Draft)",
+  "description": "Draft 2020-12 JSON Schema for the 11 Amulator MCP tools, shared domain types, CapabilityReport, StructuredError / ErrorEnvelope, AuditRecord, and IdempotencyKey. Spec v0.1 draft; no implementation implied.",
   "oneOf": [
     {
       "$ref": "#/$defs/ToolInputEnvelope"
@@ -35,7 +35,7 @@
         "reset",
         "assert"
       ],
-      "description": "Exact set of 11 MCP tool names exposed by Agentic Emulator."
+      "description": "Exact set of 11 MCP tool names exposed by Amulator."
     },
     "SessionId": {
       "type": "string",
