@@ -7,7 +7,8 @@ same standing as a human contributor and per-task permissions.
 
 1. `CONTEXT.md` — repo map and current status.
 2. `CONCEPT.md` and `docs/ARCHITECTURE.md` before design or code work.
-3. `ui/CRITIQUE.md` before UI work.
+3. `DESIGN-SYSTEM.md` and `docs/adr/ADR-001-cross-platform-stack.md`
+   before UI or stack work; `ui/CRITIQUE.md` is historical reference.
 
 ## Honesty rules (non-negotiable)
 
@@ -43,15 +44,27 @@ same standing as a human contributor and per-task permissions.
 
 ## UI rules
 
-- Default shell: Material You (`ui/02` tokens). Developer density
-  lives behind the dark developer panel toggle (`ui/03` tokens).
-  Fluent (`ui/01`) is a later theme variant, not a third layout.
+- Default shell: Windows 11 Fluent, lite corporate (`DESIGN-SYSTEM.md`
+  v3, owner-approved hi-fi `ui/hifi.html` / `ui/hifi-win-*.png`).
+  This supersedes the earlier Material You default (`ui/02`) by owner
+  direction 2026-12-14. macOS variant: same layout/copy, native mac
+  shell (`ui/hifi-mac-*.png`). Linux must run credibly. Material You
+  and Dark Developer (`ui/02`, `ui/03`) are reference only.
+- Stack (ADR-001, spike-gated): Tauri 2 shell, TypeScript + semantic
+  HTML/CSS, shared Rust core; headless MCP binary separate from GUI;
+  JVM/QEMU/ADB only as supervised sidecar processes. GUI owns no
+  session/driver logic. Do not start production build-out before
+  spike gates G1–G5 pass or the owner waives a named gate.
+- Developer details (MCP, semantic tree, logs, token counts) live
+  collapsed in the status-bar expander only: never GUI default,
+  failure does not auto-expand. Capability honesty and SAMPLE labels
+  stay visible on the main surface.
 - Real text and tokenized CSS variables only; no AI-rendered
-  screenshots of UI.
-- Agent-primary information (semantic tree, MCP status, capability
-  honesty, token counts) must not be hidden from the developer view.
-- Accessibility: check contrast, focus visibility, and touch target
-  size; dark panel included.
+  screenshots of UI. Native window behaviour first; never fake
+  another OS's window controls in content.
+- Accessibility: AA contrast, visible focus, full keyboard path,
+  screen-reader smoke (NVDA/VoiceOver/Orca), 200% scaling reflow,
+  targets >=40px per design system.
 
 ## Verification
 
