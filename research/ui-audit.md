@@ -265,3 +265,14 @@ findings are from the CSS grid/breakpoint values, contrast from token
 math. A rendered pass at 320/768/1024/1440px with keyboard-only
 navigation is the next verification step before any of this is called
 accessible.
+
+## P0 resolution — 2026-12-14
+
+Directions 01/02/03 now carry a persistent "Static mockup — sample
+data" banner, disabled controls, "Not connected" agent state, and
+sample labels on checks/tree/host claims. Product naming is Amulator
+throughout the UI, including `$ amulator test`. Quick basics also
+landed: phone muted-text contrast, 48px minimum control height,
+focus-visible outlines, `lang="bn"` on Bangla omni text, balance no
+longer a heading, and `aria-expanded` on the developer-panel toggle.
+Remaining P1/P2 items above still stand unless explicitly named here.

@@ -16,3 +16,6 @@ Weak: intimidating to casual users, dark-only, accessibility/contrast must be au
 
 ## Recommendation
 Ship **02 Material You shell with 03 developer panel as toggle**. Default friendly; one switch reveals tree/logs/MCP. Fluent tokens as Windows theme variant later. This serves human secondary users without hiding agent-primary power.
+
+Directions 01/02/03 are static reference mockups with sample data and
+disabled controls; `index.html` remains the combined prototype shell.

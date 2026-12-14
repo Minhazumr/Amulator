@@ -3,14 +3,14 @@
 .side{border-right:1px solid var(--border);padding:16px}.side h1{font-size:16px}.tree{font-family:var(--mono);font-size:13px;line-height:1.9;white-space:pre-wrap}
 .main{padding:22px}.toolbar{display:flex;gap:8px;margin-bottom:16px}.toolbar button{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 12px}
 .panel{border-left:1px solid var(--border);padding:16px;font-family:var(--mono);font-size:13px}.ok{color:var(--success)}.warn{color:var(--warning)}.acc{color:var(--accent)}
-.phone{max-width:390px;margin:auto}</style></head><body><main class="app"><nav class="rail"><div class="on">▣</div><div>▶</div><div>◉</div><div>☰</div><div>⚙</div></nav>
-<aside class="side"><h1>Amulator</h1><p class="mut">BASE.apk · render mode</p><div class="tree">▾ devices
+.phone{max-width:390px;margin:auto}.banner{grid-column:1/-1;margin:16px;padding:12px 16px;border:2px dashed currentColor;border-radius:12px;font-weight:600}.phone .mut{color:rgba(255,255,255,.92)}button{min-height:48px}button:disabled{cursor:not-allowed;opacity:.62}button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:2px}.phone .metric{font-size:34px;font-weight:700;margin:0}@media(max-width:820px){.app{grid-template-columns:1fr!important}.rail{display:flex;justify-content:center}.panel,.side{border:0}}</style></head><body><main class="app"><div class="banner" role="note"><strong>Static mockup — sample data.</strong> Nothing is connected; no device, emulator, MCP server, or test result is live.</div><nav class="rail" aria-label="Sample navigation (disabled)"><div class="on">▣</div><div>▶</div><div>◉</div><div>☰</div><div>⚙</div></nav>
+<aside class="side"><h1>Amulator</h1><p class="mut">BASE.apk · render mode (sample)</p><div class="tree">▾ devices
   ● pixel-low-end
   ○ galaxy-a
   ○ adb:my-phone
 ▾ session
-  ui-tree 42 nodes
-  actions 3 queued
-  snapshot #128</div></aside>
-<section class="main"><div class="toolbar"><button>▶ run</button><button>snapshot</button><button>reset</button><button>screenshot</button></div><div class="phone"><div class="status"><span>9:41</span><span>5G ▰</span></div><small>BASE · Overview</small><h2>৳85,231</h2><p class="mut">Liquid balances</p><div class="chips"><span>Cash ৳8,450</span><span>bKash ৳14,281</span></div><div class="mini"><small>Spent this month</small><b>৳34,620</b><small>Income ৳65,000 · Net +৳30,380</small></div><div class="omni">বাজারে ৫০০ টাকা খরচ <b>➤</b></div></div></section>
-<aside class="panel"><b>agent / mcp</b><p><span class="ok">● connected</span> · 12ms</p><p class="acc">tap(label="Record")</p><p>assert visible "৳85,231" <span class="ok">pass</span></p><p>diff 2 regions <span class="warn">review</span></p><p class="mut">tokens: tree 812 · image on demand</p><hr><p>$ ae test onboarding<br><span class="ok">3 passed</span> · 1 warning</p></aside></main></body></html>
+  ui-tree 42 nodes (sample)
+  actions 3 queued (sample)
+  snapshot #128 (sample)</div></aside>
+<section class="main"><div class="toolbar"><button disabled title="Static mockup: control not implemented">▶ run</button><button disabled title="Static mockup: control not implemented">snapshot</button><button disabled title="Static mockup: control not implemented">reset</button><button disabled title="Static mockup: control not implemented">screenshot</button></div><div class="phone"><div class="status" aria-hidden="true"><span>Sample device</span><span>5G ▰</span></div><small>BASE · Overview (sample)</small><p class="metric">৳85,231</p><p class="mut">Liquid balances</p><div class="chips"><span>Cash ৳8,450</span><span>bKash ৳14,281</span></div><div class="mini"><small>Spent this month</small><b>৳34,620</b><small>Income ৳65,000 · Net +৳30,380</small></div><div class="omni"><span lang="bn">বাজারে ৫০০ টাকা খরচ</span><b aria-hidden="true">➤</b></div></div></section>
+<aside class="panel"><h2>Amulator agent / MCP (sample)</h2><p><span class="warn">○ not connected</span> — sample trace:</p><p class="acc">tap(label="Record")</p><p>assert visible "৳85,231" <span class="ok">pass</span></p><p>diff 2 regions <span class="warn">review</span></p><p class="mut">sample tokens: tree 812 · image on demand</p><hr><p>$ amulator test onboarding<br><span class="ok">3 passed</span> · 1 warning (sample)</p></aside></main></body></html>
