@@ -1,0 +1,58 @@
+# Agentic Emulator — git ignores
+# Heavy runtimes and system images are fetched per mode, never committed.
+
+# Android / emulator artifacts
+*.apk
+*.aab
+*.img
+*.qcow2
+*.vmdk
+*.avd/
+images/
+system-images/
+hypervisor/
+snapshots/
+captures/
+screenshots/
+
+# Build output
+build/
+dist/
+out/
+target/
+bin/
+obj/
+.gradle/
+node_modules/
+__pycache__/
+*.class
+*.jar
+*.aar
+*.so
+*.o
+
+# Local runtime state and logs
+.session/
+logs/
+*.log
+*.pid
+
+# Secrets and credentials — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+*.jks
+credentials*
+*secret*
+id_rsa*
+id_ed25519*
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
