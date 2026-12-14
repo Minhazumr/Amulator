@@ -1,4 +1,4 @@
-# Agentic Emulator
+# Amulator
 
 Agent-first Android testing emulator
 
