@@ -67,31 +67,87 @@ class McpServerContractTests(unittest.TestCase):
             self.assertIn("description", tool)
             self.assertEqual(tool["inputSchema"]["type"], "object")
 
-    def test_all_11_tools_return_structured_unimplemented_errors(self) -> None:
-        expected_names = self.spec["$defs"]["ToolName"]["enum"]
+    def _call(self, name, arguments, req_id=1):
+        resp = self.server.handle_message(
+            {"jsonrpc": "2.0", "id": req_id, "method": "tools/call",
+             "params": {"name": name, "arguments": arguments}})
+        return resp["result"]  # type: ignore[index]
+
+    def test_unimplemented_tools_return_structured_errors(self) -> None:
+        # AM-02: only logs/network/env/assert stay unimplemented; the
+        # other 7 dispatch to the stub session (empty args -> validation).
         valid_codes = set(self.spec["$defs"]["ErrorCode"]["enum"])
         valid_categories = set(self.spec["$defs"]["ErrorCategory"]["enum"])
-
-        for idx, name in enumerate(expected_names, start=10):
-            resp = self.server.handle_message(
-                {
-                    "jsonrpc": "2.0",
-                    "id": idx,
-                    "method": "tools/call",
-                    "params": {"name": name, "arguments": {}},
-                }
-            )
-            res = resp["result"]  # type: ignore[index]
-            self.assertTrue(res["isError"])
+        for idx, name in enumerate(
+                self.spec["$defs"]["ToolName"]["enum"], start=10):
+            res = self._call(name, {}, idx)
+            self.assertTrue(res["isError"], name)
             env = res["structuredContent"]
             self.assertFalse(env["ok"])
             err = env["error"]
             self.assertIn(err["code"], valid_codes)
             self.assertIn(err["category"], valid_categories)
-            self.assertEqual(err["code"], "CAPABILITY_UNSUPPORTED")
-            self.assertEqual(err["capability_gap"], "stub_unimplemented")
             self.assertRegex(err["audit_id"], r"^aud_[a-zA-Z0-9_-]{8,64}$")
             self.assertEqual(json.loads(res["content"][0]["text"]), env)
+            if name in ("logs", "network", "env", "assert"):
+                self.assertEqual(err["code"], "CAPABILITY_UNSUPPORTED")
+                self.assertEqual(err["capability_gap"], "stub_unimplemented")
+            else:
+                self.assertEqual(err["code"], "INVALID_ARGUMENT", name)
+
+    def test_stub_session_flow_launch_tree_act_snapshot_reset(self) -> None:
+        launch = self._call("launch", {"package_name": "sample"}, 20)
+        self.assertFalse(launch["isError"], launch)
+        out = launch["structuredContent"]["output"]
+        self.assertTrue(out["stub"] and out["is_sample_data"])
+        sid = out["session_id"]
+        self.assertIn("root", out["initial_tree"])
+
+        tree = self._call("tree", {"session_id": sid}, 21)
+        self.assertFalse(tree["isError"])
+        self.assertEqual(tree["structuredContent"]["output"]["root"]
+                         ["resource_id"], "sample_root_window")
+
+        act = self._call("act", {"session_id": sid, "action": "tap",
+                                 "selector": {"resource_id": "new_note_btn"}}, 22)
+        self.assertFalse(act["isError"], act)
+        self.assertTrue(act["structuredContent"]["output"]["ok"])
+
+        # AM-03 via MCP: non-clickable tap + invalid regex are structured
+        # errors, not crashes / silent success.
+        bad_tap = self._call("act", {"session_id": sid, "action": "tap",
+                                     "selector": {"resource_id": "header_title"}}, 23)
+        self.assertTrue(bad_tap["isError"])
+        self.assertEqual(bad_tap["structuredContent"]["error"]["code"],
+                         "ELEMENT_NOT_ACTIONABLE")
+        bad_re = self._call("act", {"session_id": sid, "action": "tap",
+                                    "selector": {"text": "[",
+                                                 "text_match": "regex"}}, 24)
+        self.assertTrue(bad_re["isError"])
+        self.assertEqual(bad_re["structuredContent"]["error"]["code"],
+                         "INVALID_ARGUMENT")
+
+        snap = self._call("snapshot", {"session_id": sid, "name": "s1"}, 25)
+        self.assertFalse(snap["isError"], snap)
+        reset = self._call("reset", {"session_id": sid, "target": "snapshot",
+                                     "snapshot_name": "s1"}, 26)
+        self.assertFalse(reset["isError"], reset)
+        shot = self._call("screenshot", {"session_id": sid, "format": "png"}, 27)
+        self.assertFalse(shot["isError"], shot)
+        self.assertEqual(shot["structuredContent"]["output"]
+                         ["screenshot"]["format"], "png")
+
+    def test_install_rejects_bare_apk_and_unknown_session(self) -> None:
+        apk = self._call("install", {"apk_path": "/tmp/app.apk"}, 30)
+        self.assertTrue(apk["isError"])
+        self.assertEqual(apk["structuredContent"]["error"]["code"],
+                         "CAPABILITY_UNSUPPORTED")
+        missing = self._call("tree", {"session_id": "ses_nope"}, 31)
+        self.assertEqual(missing["structuredContent"]["error"]["code"],
+                         "SESSION_NOT_FOUND")
+        fixture = self._call("install", {"apk_path": "base-dashboard"}, 32)
+        self.assertFalse(fixture["isError"], fixture)
+        self.assertTrue(fixture["structuredContent"]["output"]["stub"])
 
     def test_unknown_tool_returns_invalid_argument_error(self) -> None:
         resp = self.server.handle_message(

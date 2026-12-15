@@ -1,10 +1,12 @@
 """MCP contract tests: spec/tools.schema.json vs tools/list, error shapes,
 idempotency/audit fields, and spec/MCP-API.md cross-checks.
 
-Stdlib only. The server under test is the v0.1 stub: initialize + tools/list
-are implemented, every tools/call returns a structured unimplemented error.
-Tests that pin stub behaviour say so; they are not proof of spec semantics
-(idempotency replay, audit log) that no code implements yet.
+Stdlib only. The server under test is the v0.1 stub (AM-02): initialize +
+tools/list, and install/launch/tree/act/screenshot/snapshot/reset dispatch
+to the sample/fixture StubRenderSession; logs/network/env/assert return
+structured unimplemented errors. Tests that pin stub behaviour say so;
+they are not proof of spec semantics (idempotency replay, audit log) that
+the Python stub does not implement yet.
 """
 
 from __future__ import annotations
@@ -232,6 +234,20 @@ class ErrorShapeContractTests(unittest.TestCase):
         return resp["result"]  # type: ignore[index,return-value]
 
     def test_every_tool_call_error_envelope_validates(self) -> None:
+        # AM-02 stub behaviour, pinned honestly: VALID_ARGS use an unknown
+        # session / bare APK, so every call errors — but implemented tools
+        # now error from the stub session, only logs/network/env/assert
+        # are still stub_unimplemented.
+        expected_code = {
+            "install": "CAPABILITY_UNSUPPORTED",  # bare .apk, opaque
+            "launch": "SESSION_NOT_FOUND", "tree": "SESSION_NOT_FOUND",
+            "act": "SESSION_NOT_FOUND", "screenshot": "SESSION_NOT_FOUND",
+            "snapshot": "SESSION_NOT_FOUND", "reset": "SESSION_NOT_FOUND",
+            "logs": "CAPABILITY_UNSUPPORTED",
+            "network": "CAPABILITY_UNSUPPORTED",
+            "env": "CAPABILITY_UNSUPPORTED",
+            "assert": "CAPABILITY_UNSUPPORTED",
+        }
         taxonomy = _taxonomy()
         audit_ids = set()
         for i, name in enumerate(TOOL_NAMES):
@@ -242,14 +258,17 @@ class ErrorShapeContractTests(unittest.TestCase):
                 self.assertEqual(validate(envelope, DEFS["ErrorEnvelope"], SPEC), [])
                 self.assertEqual(json.loads(result["content"][0]["text"]), envelope)
                 err = envelope["error"]
-                # Stub behaviour, pinned honestly: nothing is implemented yet.
-                self.assertEqual(err["code"], "CAPABILITY_UNSUPPORTED")
-                self.assertEqual(err["capability_gap"], "stub_unimplemented")
+                self.assertEqual(err["code"], expected_code[name])
                 self.assertEqual((err["category"], err["retryable"]),
-                                 taxonomy["CAPABILITY_UNSUPPORTED"])
-                self.assertEqual(err["mode"], FAKE_REPORT["selected_mode"])
-                self.assertEqual(
-                    validate(err["capability_report"], DEFS["CapabilityReport"], SPEC), [])
+                                 taxonomy[err["code"]])
+                if name in ("logs", "network", "env", "assert"):
+                    self.assertEqual(err["capability_gap"], "stub_unimplemented")
+                    self.assertEqual(err["mode"], FAKE_REPORT["selected_mode"])
+                    self.assertEqual(
+                        validate(err["capability_report"],
+                                 DEFS["CapabilityReport"], SPEC), [])
+                else:
+                    self.assertEqual(err["mode"], "render")
                 audit_ids.add(err["audit_id"])
         self.assertEqual(len(audit_ids), len(TOOL_NAMES))  # fresh audit_id per call
 

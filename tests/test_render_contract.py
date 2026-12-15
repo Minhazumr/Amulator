@@ -130,6 +130,21 @@ class SelectorDiffTests(unittest.TestCase):
         second = resolve(root, {"text": "Save", "index": 1})
         self.assertEqual(second["bounds"]["top"], 30)
 
+    def test_invalid_regex_and_mode_are_structured_not_crashes(self) -> None:
+        # AM-03: "[" used to raise raw re.error out of resolve().
+        for sel in ({"text": "[", "text_match": "regex"},
+                    {"content_desc": "(", "content_desc_match": "regex"},
+                    {"text": "Sample", "text_match": "bogus"},
+                    {"text": 3, "text_match": "regex"},
+                    {"text": "Save", "index": "1"}):
+            with self.assertRaises(SelectorError) as ctx:
+                resolve(self.root, sel)
+            self.assertEqual(ctx.exception.code, "INVALID_ARGUMENT", sel)
+        # Valid regex still matches.
+        btn = resolve(self.root, {"text": r"New .* Note",
+                                  "text_match": "regex"})
+        self.assertEqual(btn["resource_id"], "new_note_btn")
+
     def test_diff_reports_changed_and_removed(self) -> None:
         import copy
         new = copy.deepcopy(self.root)
@@ -183,6 +198,18 @@ class SessionStubTests(unittest.TestCase):
         with self.assertRaises(SelectorError) as ctx:
             s.act("type", {"resource_id": "new_note_btn"}, text="x")
         self.assertEqual(ctx.exception.code, "ELEMENT_NOT_ACTIONABLE")
+
+    def test_act_tap_rejects_non_clickable(self) -> None:
+        # AM-03: header text is enabled+visible but clickable=false.
+        s = StubRenderSession()
+        for action in ("tap", "long_press", "double_tap"):
+            with self.assertRaises(SelectorError) as ctx:
+                s.act(action, {"resource_id": "header_title"})
+            self.assertEqual(ctx.exception.code, "ELEMENT_NOT_ACTIONABLE")
+            self.assertIn("not clickable", ctx.exception.message)
+        # Clickable button still taps; no-target action needs no selector.
+        self.assertTrue(s.act("tap", {"resource_id": "new_note_btn"})["ok"])
+        self.assertTrue(s.act("back")["ok"])
 
     def test_snapshot_reset_restores_and_rev_never_rewinds(self) -> None:
         s = StubRenderSession()
