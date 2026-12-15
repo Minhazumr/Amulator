@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amulator — Low-fi wireframes (sample)</title>
+<style>
+:root{--ink:#111;--mut:#555;--line:#999;--soft:#e8e8e8;--mid:#cfcfcf;--dark:#333;--bg:#f4f4f4;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--ink)}:focus-visible{outline:3px solid #111;outline-offset:2px}
+header,main{max-width:1180px;margin:auto;padding:24px 20px}
+.banner{border:2px dashed var(--ink);background:var(--paper);padding:14px 16px}
+.banner b{text-transform:uppercase;letter-spacing:.06em}
+nav.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:18px 0}
+nav.screens a{background:var(--paper);border:1.5px solid var(--line);padding:12px;text-decoration:none}
+nav.screens span{display:block;color:var(--mut);font-size:13px}
+section{margin:42px 0}.screen-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.screen-head h2{margin:0}.tag{border:1px solid var(--ink);padding:1px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.purpose{color:var(--mut);max-width:78ch}
+.frame{background:var(--paper);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--mid)}
+.topbar{display:flex;gap:14px;align-items:center;border-bottom:1.5px solid var(--line);padding:10px 14px;flex-wrap:wrap}
+.topbar .sp{flex:1}.pill{border:1.5px solid var(--ink);border-radius:999px;padding:2px 10px;font-size:13px;background:var(--soft)}
+.pill.off{background:var(--paper);border-style:dashed;color:var(--mut)}
+.body{display:grid;grid-template-columns:150px 1fr;min-height:340px}
+.rail{border-right:1.5px solid var(--line);padding:14px;background:#fafafa}
+.rail a{display:block;padding:7px 8px;text-decoration:none}.rail a[aria-current]{background:var(--soft);border:1px solid var(--line);font-weight:700}
+.content{padding:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{border:1.5px solid var(--line);padding:13px;background:var(--paper)}.card.dashed{border-style:dashed;color:var(--mut)}
+.card h3,.card h4{margin:0 0 6px}.small{font-size:13px;color:var(--mut)}code{font-family:ui-monospace,monospace;font-size:13px;background:var(--soft);padding:1px 5px}
+.btn{display:inline-block;border:2px solid var(--ink);background:var(--paper);padding:7px 14px;font-weight:700;text-decoration:none}
+.btn.primary{background:var(--dark);color:#fff}.btn[aria-disabled]{border-color:var(--line);color:var(--mut);font-weight:400}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{background:var(--soft)}ul{margin:6px 0;padding-left:20px}.pin{display:inline-grid;place-items:center;width:20px;height:20px;border:2px solid var(--ink);border-radius:50%;font-size:12px;font-weight:800;background:#fff;vertical-align:2px}
+.notes{background:var(--paper);border:1.5px dashed var(--line);padding:12px 16px;margin-top:12px}
+.notes h3{margin:0 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.05em}.notes ol{margin:0;padding-left:22px}
+.split{display:grid;grid-template-columns:280px 1fr;gap:16px}.phone{border:3px solid var(--ink);border-radius:28px;padding:14px;min-height:430px;background:#fff}
+.phone .status{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;border-bottom:1px solid var(--mid);padding-bottom:8px}
+.field{border:1.5px solid var(--line);padding:10px;margin:10px 0}.field.sel{border:3px solid var(--ink);background:var(--soft)}
+.tree{font-family:ui-monospace,monospace;font-size:13px;white-space:pre-wrap;border:1.5px solid var(--line);padding:12px;background:#fafafa;overflow:auto}
+.diff-add{background:var(--soft);font-weight:700}.diff-del{text-decoration:line-through;color:var(--mut)}.diff-chg{border-bottom:3px double var(--ink)}
+.empty{text-align:center;padding:44px 20px;border:2px dashed var(--line)}.empty .box{width:72px;height:52px;border:2px dashed var(--line);margin:0 auto 14px;display:grid;place-items:center;color:var(--mut)}
+.toggle{display:inline-block;width:44px;height:24px;border:2px solid var(--ink);border-radius:999px;vertical-align:middle;position:relative;background:#fff}
+.toggle::after{content:"";position:absolute;top:2px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mut)}
+.toggle.on{background:var(--mid)}.toggle.on::after{left:21px;background:var(--ink)}
+footer{max-width:1180px;margin:auto;padding:0 20px 40px;color:var(--mut)}
+@media(max-width:760px){.body,.split{grid-template-columns:1fr}.rail{border-right:0;border-bottom:1.5px solid var(--line)}}
+</style></head><body>
+<header>
+<p class="tag">Amulator · Research · Low-fi wireframes</p>
+<h1>Agent-first Android testing, sketched in grayscale</h1>
+<div class="banner"><b>Honest sample — nothing here runs.</b>
+Prototype scaffold only: no emulator, MCP server, driver, device, or test result exists yet.
+Every name, count, status and log below is <b>fictional sample data</b> for layout review.
+Limits stay visible: <code>render</code> is not real Android · <code>emulator</code> needs hardware
+virtualization · <code>device</code> has no VM snapshots. Colour, brand and motion are deliberately absent.</div>
+<h2>Screens list</h2>
+<nav class="screens" aria-label="Wireframe screens">
+<a href="#s1"><b>1 · Home / Devices</b><span>Pick a mode, see what is actually available</span></a>
+<a href="#s2"><b>2 · Capability probe</b><span>Why a mode was chosen or blocked</span></a>
+<a href="#s3"><b>3 · Session: phone + tree</b><span>Semantic tree first, screenshot on demand</span></a>
+<a href="#s4"><b>4 · Test run + tree diff</b><span>Pass/fail with added / removed / changed</span></a>
+<a href="#s5"><b>5 · Snapshots / Logs</b><span>Reset honesty, filtered redacted logs</span></a>
+<a href="#s6"><b>6 · Settings / Permissions</b><span>Localhost, per-agent scopes, audit</span></a>
+<a href="#s7"><b>7 · Empty state</b><span>No APK, no session, no device</span></a>
+<a href="#s8"><b>8 · Error state</b><span>Structured error an agent can act on</span></a>
+</nav>
+<p class="small">Flow: 1 Home → 2 Probe → 3 Session → 4 Run results → 5 Snapshots/Logs.
+6 Settings is reachable from every screen. 7 and 8 can replace any screen.
+Numbered pins <span class="pin">1</span> match the annotation list under each frame.</p>
+</header>
+<main>
+
+<section id="s1"><div class="screen-head"><h2>1 · Home / Devices</h2><span class="tag">Entry</span></div>
+<p class="purpose">A human lands here; an agent usually does not. The first job is honesty:
+which of the three modes can this host really run right now?</p>
+<div class="frame"><div class="topbar"><b>Amulator</b><span class="pill off">MCP: not running (sample)</span>
+<span class="sp"></span><span class="small">Developer panel</span><span class="toggle" aria-label="Developer panel off"></span><a href="#s6">Settings</a></div>
+<div class="body"><nav class="rail"><a aria-current="page" href="#s1">Home</a><a href="#s3">Sessions</a><a href="#s4">Test runs</a><a href="#s5">Snapshots</a><a href="#s5">Logs</a><a href="#s6">Settings</a></nav>
+<div class="content"><div class="row between"><h3>Devices &amp; modes <span class="pin">1</span></h3><a class="btn" href="#s2">Re-run capability probe</a></div>
+<div class="grid">
+<div class="card"><h4>render — Robolectric</h4><p><b>Available (sample)</b></p><p class="small">Fast JVM layout + semantics. Not real Android: no native <code>.so</code>, WebView or Binder parity.</p><a class="btn primary" href="#s3">Start render session</a></div>
+<div class="card dashed"><h4>emulator — QEMU / crosvm</h4><p><b>Blocked: <code>NO_HARDWARE_VIRT</code></b></p><p class="small">No <code>/dev/kvm</code> on this sample host. Slow software emulation is never used silently.</p><a class="btn" aria-disabled="true">Unavailable</a> <a href="#s2">Why?</a></div>
+<div class="card dashed"><h4>device — ADB</h4><p><b>No device attached (sample)</b></p><p class="small">Connect USB, enable debugging, accept the RSA prompt on the phone. We never auto-accept it.</p><a class="btn" aria-disabled="true">No device</a></div>
+</div>
+<h3>Start from an APK <span class="pin">2</span></h3>
+<div class="card dashed row between"><span>Drop <code>.apk</code> here, or <u>choose a file</u><br><span class="small">Sample: <code>shop-debug.apk</code> · <code>com.example.shop</code> (fictional)</span></span><a class="btn" href="#s3">Install + launch</a></div>
+<h3>Recent sessions <span class="pin">3</span></h3>
+<table><tr><th>Session</th><th>App</th><th>Mode</th><th>State</th><th></th></tr>
+<tr><td><code>ses_sample01</code></td><td>com.example.shop</td><td>render</td><td>Idle · tree rev 14</td><td><a href="#s3">Open</a></td></tr>
+<tr><td><code>ses_sample02</code></td><td>com.example.notes</td><td>render</td><td>Ended · sample</td><td><a href="#s4">Results</a></td></tr></table>
+</div></div></div>
+<div class="notes"><h3>Annotations</h3><ol>
+<li>Mode cards lead with availability + blocker, not marketing. Blocked modes stay visible with the reason.</li>
+<li>APK drop is the human shortcut; agents use MCP <code>install</code> + <code>launch</code> and skip this screen.</li>
+<li>Session rows show mode and tree revision so a human can tell what an agent last saw.</li></ol></div></section>
+
+<section id="s2"><div class="screen-head"><h2>2 · Capability probe</h2><span class="tag">Honesty gate</span></div>
+<p class="purpose">Runs before any session (and on demand). It explains the selected mode in
+plain language and lists what that mode cannot do — before an agent wastes steps finding out.</p>
+<div class="frame"><div class="topbar"><b>Capability probe</b><span class="pill">Sample host: container, no KVM</span><span class="sp"></span><span class="small">Probed 14 Dec 2026, 22:53 (sample)</span></div>
+<div class="content"><p><b>Selected mode: <code>render</code></b> <span class="pin">1</span> — hardware virtualization
+unavailable (<code>/dev/kvm</code> missing) and no authorized ADB device attached.</p>
+<table><tr><th>Check</th><th>Result (sample)</th><th>Meaning</th></tr>
+<tr><td>Hardware virtualization (KVM/WHPX/HVF)</td><td><b>Missing</b> · <code>NO_HARDWARE_VIRT</code></td><td><code>emulator</code> cannot boot at usable speed</td></tr>
+<tr><td>AOSP system image cache</td><td>Not downloaded</td><td>Fetched lazily, only if <code>emulator</code> becomes possible</td></tr>
+<tr><td>JRE + Robolectric pack</td><td>Ready (sample)</td><td><code>render</code> sessions can start</td></tr>
+<tr><td>ADB devices</td><td>None · <code>NO_ADB_DEVICE</code></td><td><code>device</code> mode needs a real phone</td></tr></table>
+<div class="grid" style="margin-top:12px">
+<div class="card"><h4>Works in render <span class="pin">2</span></h4><ul><li>UI tree + diffs, semantic tap/type</li><li>Network + time/locale/location mocks</li><li>Fast reset, screenshot (software layout approx.)</li></ul></div>
+<div class="card dashed"><h4>Does not work in render</h4><ul><li>Native NDK <code>.so</code> libraries</li><li>Real WebView / Binder / hardware sensors</li><li>Play Integrity, DRM, vendor ROM quirks</li></ul></div>
+<div class="card"><h4>Overrides <span class="pin">3</span></h4>
+<p class="small">Allow slow software emulation (TCG) <span class="toggle" aria-label="Slow TCG off"></span><br>
+Off by default. Turning it on is an explicit, warned choice — never a silent fallback.</p></div></div>
+<p class="row"><a class="btn primary" href="#s3">Continue in render</a><a class="btn" href="#s2">Re-probe</a>
+<a class="btn" href="#s2">Copy report JSON (for agent)</a></p></div></div>
+<div class="notes"><h3>Annotations</h3><ol>
+<li>Selection + reason first; the same <code>CapabilityReport</code> is returned to agents in the MCP handshake.</li>
+<li>Unsupported features are named up front, matching <code>unsupported_in_selected_mode</code> in the spec.</li>
+<li>The only override is explicit and labelled slow; there is no “just make it work” button.</li></ol></div></section>
+
+<section id="s3"><div class="screen-head"><h2>3 · Session — phone + semantic tree</h2><span class="tag">Core screen</span></div>
+<p class="purpose">The agent-primary view. Tree is the default observation; the phone is a
+human mirror, refreshed on demand — not a video stream.</p>
+<div class="frame"><div class="topbar"><b>ses_sample01</b><span class="pill">render · sample</span>
+<span class="pill">com.example.shop · Checkout</span><span class="sp"></span><span class="small">Tree rev 14 · ~420 tokens (sample)</span></div>
+<div class="content"><div class="split">
+<div><div class="phone" aria-label="Sample phone preview">
+<div class="status"><span>09:41</span><span>render preview — not live video</span></div>
+<h3>Checkout</h3><p class="small">Sample app screen (fictional)</p>
+<div class="field">Email<br><b>person@example.com</b></div>
+<div class="field">Password<br><b>[REDACTED]</b> <span class="pin">3</span></div>
+<div class="field sel">Pay BDT 1,250 <span class="pin">1</span><br><span class="small">Button · selected in tree →</span></div>
+<p class="small">Screenshot: on demand only <span class="pin">2</span></p>
+<a class="btn" href="#s3">Capture screenshot</a></div></div>
+<div><div class="row between"><b>Semantic UI tree</b><span class="small">Full | <u>Diff from rev 13</u> · prune decorative nodes</span></div>
+<div class="tree">screen "Checkout" ref=n1
+├─ text "Checkout" ref=n2
+├─ field id=email text="person@example.com" ref=n5
+├─ field id=password text="[REDACTED]" ref=n6
+├─ <span class="diff-add">+ text "Delivery: Dhaka, 2 days" ref=n11</span>
+└─ button id=pay text="Pay BDT 1,250" clickable ref=n12 ◀ selected</div>
+<h4>Act by meaning, not pixels <span class="pin">4</span></h4>
+<p class="row"><a class="btn primary" href="#s4">Tap id=pay</a><a class="btn" href="#s3">Type into…</a>
+<a class="btn" href="#s3">Swipe</a><a class="btn" href="#s3">Back</a><a class="btn" href="#s5">Snapshot</a><a class="btn" href="#s5">Reset</a></p>
+<div class="card"><h4>MCP trace (sample)</h4><p class="small"><code>tree(diff)</code> → 6 nodes · <code>act(tap, id=pay)</code> → queued ·
+<code>screenshot</code> → not requested. Every call carries <code>audit_id</code> + <code>session_id</code>.</p></div>
+</div></div></div></div>
+<div class="notes"><h3>Annotations</h3><ol>
+<li>Selection is synced both ways: tapping a tree node outlines it on the phone, and vice versa.</li>
+<li>No live video. Pixels cost tokens and bandwidth; capture is explicit or on assertion failure.</li>
+<li>Password values are redacted in tree, logs and action echoes by default.</li>
+<li>Actions target selectors (<code>id</code>, <code>text</code>, <code>role</code>, <code>node_ref</code>); raw coordinates are a labelled fallback for canvas/game UIs with sparse trees.</li></ol></div></section>
+
+<section id="s4"><div class="screen-head"><h2>4 · Test run results + tree diff</h2><span class="tag">Evidence</span></div>
+<p class="purpose">A run report an agent can parse and a human can scan: what passed, what
+failed, and exactly which nodes changed when it failed.</p>
+<div class="frame"><div class="topbar"><b>Run: checkout-flow (sample)</b><span class="pill">render</span>
+<span class="sp"></span><span class="small">12 steps · 11 passed · 1 failed · ~5,100 tokens (sample)</span></div>
+<div class="content"><table><tr><th>#</th><th>Step</th><th>Assertion</th><th>Result</th></tr>
+<tr><td>1–10</td><td>Launch → cart → checkout form</td><td>Totals visible</td><td><b>PASS</b></td></tr>
+<tr><td>11</td><td>Tap <code>id=pay</code></td><td>Text “Order confirmed” appears</td><td><b>FAIL</b> <span class="pin">1</span></td></tr>
+<tr><td>12</td><td>— not run after failure —</td><td></td><td>SKIPPED</td></tr></table>
+<div class="grid" style="margin-top:12px">
+<div class="card"><h4>Tree diff at failure (rev 14 → 15) <span class="pin">2</span></h4>
+<div class="tree"><span class="diff-add">+ banner text="Payment declined (sample)" ref=n20</span>
+<span class="diff-del">− button id=pay "Pay BDT 1,250" ref=n12</span>
+<span class="diff-chg">~ field id=card state: valid → error</span></div></div>
+<div class="card dashed"><h4>Screenshot on failure <span class="pin">3</span></h4>
+<p class="small">[ grayscale placeholder — captured only because the assertion failed ]</p>
+<p class="small">In <code>render</code> this is a software layout approximation, not pixel-exact GPU output.</p></div>
+<div class="card"><h4>Next actions</h4><p class="row"><a class="btn primary" href="#s3">Open session at rev 15</a>
+<a class="btn" href="#s4">Re-run failed step</a><a class="btn" href="#s4">Export report JSON</a></p>
+<p class="small">Server-side <code>assert</code> keeps pass/fail checks out of the agent's token budget.</p></div>
+</div></div></div>
+<div class="notes"><h3>Annotations</h3><ol>
+<li>Failure is a first-class row with the exact assertion, never a red wall of log text.</li>
+<li>Diff uses added / removed / changed so the agent reads 3 lines, not a whole new tree.</li>
+<li>Screenshot appears here precisely because it was needed; passing steps have none.</li></ol></div></section>
+
+<section id="s5"><div class="screen-head"><h2>5 · Snapshots / Logs</h2><span class="tag">State + evidence</span></div>
+<p class="purpose">Named checkpoints and filtered logs, with mode limits stated on the control
+itself — not buried in a tooltip.</p>
+<div class="frame"><div class="topbar"><b>Snapshots &amp; logs</b><span class="pill">ses_sample01 · render</span><span class="sp"></span><a href="#s3">Back to session</a></div>
+<div class="content"><div class="grid">
+<div class="card"><h4>Snapshots <span class="pin">1</span></h4>
+<table><tr><th>Name</th><th>Kind</th><th></th></tr>
+<tr><td><code>clean_boot</code></td><td>JVM state (render)</td><td><u>Restore</u></td></tr>
+<tr><td><code>logged_in</code></td><td>JVM state (render)</td><td><u>Restore</u></td></tr></table>
+<p class="small">In <code>device</code> mode this panel says plainly: <b>no VM snapshots</b> —
+reset = <code>pm clear</code> (app data only). In <code>emulator</code>: full disk + RAM snapshot.</p>
+<p class="row"><a class="btn" href="#s5">Take snapshot</a><a class="btn" href="#s5">Reset to clean_boot</a></p></div>
+<div class="card"><h4>Logs <span class="pin">2</span></h4>
+<p class="small">Filter: tag <code>checkout</code> · level ≥ WARN · cursor-based, no full dump</p>
+<div class="tree">W checkout: payment retry 1 (sample)
+E checkout: gateway timeout (sample)
+I auth: token=[REDACTED]</div>
+<p class="row"><a class="btn" href="#s5">Stream</a><a class="btn" href="#s5">Export filtered</a></p>
+<p class="small">Secrets and password fields are redacted before logs reach UI or agent.</p></div>
+</div></div></div>
+<div class="notes"><h3>Annotations</h3><ol>
+<li>Snapshot kind is labelled per mode so nobody believes a phone was rolled back like a VM.</li>
+<li>Logs are structured and cursor-paged; agents ask for a slice, not the whole logcat.</li></ol></div></section>
+
+<section id="s6"><div class="screen-head"><h2>6 · Settings / Permissions</h2><span class="tag">Trust boundary</span></div>
+<p class="purpose">Agents get full parity with the human — bounded by per-agent, per-task
+permissions, expiry, and an audit log. Defaults are restrictive.</p>
+<div class="frame"><div class="topbar"><b>Settings</b><span class="sp"></span><span class="small">Changes need human confirmation</span></div>
+<div class="content"><div class="grid">
+<div class="card"><h4>Control plane <span class="pin">1</span></h4><ul>
+<li>Bind: <code>127.0.0.1</code> only — never LAN by default</li>
+<li>Transport: MCP stdio, or localhost + bearer token <code>••••••</code></li>
+<li>Idle session TTL: 15 min (sample default)</li></ul></div>
+<div class="card"><h4>Agent permissions <span class="pin">2</span></h4>
+<table><tr><th>Scope</th><th>Sample agent</th></tr>
+<tr><td>Read (tree, logs, screenshot)</td><td><span class="toggle on"></span> On</td></tr>
+<tr><td>Write (tap, type, install)</td><td><span class="toggle on"></span> On</td></tr>
+<tr><td>Sensitive (reset, network mock, env)</td><td><span class="toggle"></span> Ask each time</td></tr></table>
+<p class="small">Mandate cap + expiry per agent · instant revoke · every call in audit log with agent identity.</p></div>
+<div class="card"><h4>Safety defaults <span class="pin">3</span></h4><ul>
+<li>External network egress: <b>deny</b> while mocking <span class="toggle"></span></li>
+<li>Grant app permissions on install: ask <span class="toggle"></span></li>
+<li>Redact password fields: always on, not toggleable</li>
+<li>Destructive device commands (<code>fastboot</code>, flashes): blocked</li></ul></div>
+</div>
+<p class="row"><a class="btn" href="#s6">View audit log</a><a class="btn" href="#s6">Revoke agent access</a></p>
+</div></div>
+<div class="notes"><h3>Annotations</h3><ol>
+<li>Localhost-only is shown as a fact to verify, not a setting to accidentally widen.</li>
+<li>Read / write / sensitive scopes mirror the stack-wide agent-parity rule; sensitive = confirmation.</li>
+<li>Some protections (redaction, destructive-command block) have no off switch in the UI.</li></ol></div></section>
+
+<section id="s7"><div class="screen-head"><h2>7 · Empty state</h2><span class="tag">First run</span></div>
+<p class="purpose">First launch, nothing installed, nothing attached. The empty state must
+teach the three modes and offer the one action that works on this host.</p>
+<div class="frame"><div class="topbar"><b>Amulator</b><span class="pill off">No session</span><span class="sp"></span><a href="#s6">Settings</a></div>
+<div class="content"><div class="empty"><div class="box">[ phone ]</div>
+<h3>No APK, no session, no device — yet</h3>
+<p class="small">On this sample host, <code>render</code> can start now. <code>emulator</code> needs
+hardware virtualization; <code>device</code> needs a phone over ADB. <span class="pin">1</span></p>
+<p class="row" style="justify-content:center"><a class="btn primary" href="#s2">Run capability probe</a>
+<a class="btn" href="#s1">Choose an APK</a><a class="btn" href="#s1">Connect a device…</a></p>
+<p class="small">Agents: connect over MCP and call <code>install</code> — this screen is for humans. <span class="pin">2</span></p>
+</div></div></div>
+<div class="notes"><h3>Annotations</h3><ol>
+<li>Empty ≠ broken: each missing thing names its fix, and the working path is the primary button.</li>
+<li>The agent path is stated once, briefly, without turning the human UI into documentation.</li></ol></div></section>
+
+<section id="s8"><div class="screen-head"><h2>8 · Error state</h2><span class="tag">Structured failure</span></div>
+<p class="purpose">Every failure is a structured error — code, category, retryable or not,
+capability gap, hint — shown identically to human and agent. No silent fallback, ever.</p>
+<div class="frame"><div class="topbar"><b>Install failed</b><span class="pill">Sample error</span><span class="sp"></span><span class="small">audit_id: aud_sample</span></div>
+<div class="content"><div class="card" role="alert">
+<h3><code>ABI_MISMATCH</code> — this APK cannot run in the selected mode <span class="pin">1</span></h3>
+<p><code>com.example.shop</code> ships only <code>arm64-v8a</code> native libraries; this sample
+host is <code>x86_64</code> and <code>render</code> does not execute native <code>.so</code> code at all.</p>
+<table><tr><th>Field</th><th>Value (sample)</th></tr>
+<tr><td><code>category</code></td><td>capability</td></tr>
+<tr><td><code>retryable</code></td><td><b>No</b> — retrying unchanged will fail the same way</td></tr>
+<tr><td><code>capability_gap</code></td><td><code>native_ndk_binaries</code> in <code>render</code></td></tr>
+<tr><td><code>hint</code></td><td>Attach an ARM device, enable KVM for <code>emulator</code>, or supply an <code>x86_64</code> / universal APK</td></tr></table>
+<p class="row"><a class="btn primary" href="#s2">See capability report</a><a class="btn" href="#s1">Choose another APK</a>
+<a class="btn" href="#s8">Copy error JSON (for agent)</a></p></div>
+<p class="small">Other errors follow the same shape: <code>NO_HARDWARE_VIRT</code> ·
+<code>CAPABILITY_UNSUPPORTED</code> (e.g. VM snapshot on a phone) · <code>PATH_TRAVERSAL_BLOCKED</code> ·
+device <code>unauthorized</code> / <code>offline</code>. <span class="pin">2</span></p>
+</div></div>
+<div class="notes"><h3>Annotations</h3><ol>
+<li>Plain-language cause first, machine fields second — same content, two readers.</li>
+<li>“Retryable: no” stops agents looping; the hint gives the deterministic next step instead.</li></ol></div></section>
+</main>
+<footer>Low-fi research artifact · grayscale by design · all data fictional sample ·
+Companion notes: <code>wireframes.md</code> · Sources: <code>../CONCEPT.md</code>,
+<code>../docs/ARCHITECTURE.md</code>, <code>../spec/MCP-API.md</code>, <code>../ui/CRITIQUE.md</code>.
+Next step after review: hi-fi only for the approved flow, Material You shell + dark developer panel.</footer>
+</body></html>

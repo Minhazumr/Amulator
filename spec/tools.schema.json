@@ -1,0 +1,1595 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amulator.dev/spec/v0.1/tools.schema.json",
+  "title": "Amulator MCP Tools Schema (v0.1 Draft)",
+  "description": "Draft 2020-12 JSON Schema for the 11 Amulator MCP tools, shared domain types, CapabilityReport, StructuredError / ErrorEnvelope, AuditRecord, and IdempotencyKey. Spec v0.1 draft; no implementation implied.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ToolInputEnvelope"
+    },
+    {
+      "$ref": "#/$defs/ToolOutputEnvelope"
+    },
+    {
+      "$ref": "#/$defs/ErrorEnvelope"
+    }
+  ],
+  "$defs": {
+    "SpecVersion": {
+      "type": "string",
+      "const": "0.1",
+      "description": "Protocol specification version."
+    },
+    "ToolName": {
+      "type": "string",
+      "enum": [
+        "install",
+        "launch",
+        "tree",
+        "act",
+        "screenshot",
+        "logs",
+        "network",
+        "env",
+        "snapshot",
+        "reset",
+        "assert"
+      ],
+      "description": "Exact set of 11 MCP tool names exposed by Amulator."
+    },
+    "SessionId": {
+      "type": "string",
+      "pattern": "^ses_[a-zA-Z0-9_-]{8,64}$",
+      "description": "Opaque server-assigned session identifier."
+    },
+    "AuditId": {
+      "type": "string",
+      "pattern": "^aud_[a-zA-Z0-9_-]{8,64}$",
+      "description": "Unique identifier for an append-only audit log record generated per tool invocation."
+    },
+    "IdempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9._:-]{1,128}$",
+      "description": "Client-supplied key enabling safe retries for mutating tool calls within the session replay window."
+    },
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 / ISO-8601 UTC timestamp."
+    },
+    "Sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Lowercase hex-encoded SHA-256 digest."
+    },
+    "ExecutionMode": {
+      "type": "string",
+      "enum": ["render", "emulator", "device"],
+      "description": "Active runtime execution backend: render (Robolectric JVM), emulator (QEMU/crosvm + AOSP), or device (ADB physical device)."
+    },
+    "ModeOrAuto": {
+      "type": "string",
+      "enum": ["auto", "render", "emulator", "device"],
+      "description": "Requested execution mode or 'auto' for host/device probe selection."
+    },
+    "CapabilityFeature": {
+      "type": "string",
+      "enum": [
+        "ui_tree",
+        "tree_diff",
+        "semantic_act",
+        "screenshot",
+        "logs",
+        "network_mock",
+        "https_mitm",
+        "time_mock",
+        "locale_mock",
+        "location_mock",
+        "vm_snapshot",
+        "fast_reset",
+        "app_data_reset",
+        "native_ndk_binaries",
+        "webview_chromium_parity",
+        "binder_ipc_multiprocess",
+        "hardware_sensors"
+      ],
+      "description": "Named runtime capability feature identifier."
+    },
+    "ModeCapability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "features", "blocker", "hint"],
+      "properties": {
+        "available": {
+          "type": "boolean",
+          "description": "Whether this execution mode is currently usable on the host/target."
+        },
+        "features": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CapabilityFeature" },
+          "uniqueItems": true,
+          "description": "Features supported in this mode."
+        },
+        "blocker": {
+          "type": ["string", "null"],
+          "description": "Machine-readable blocker or ErrorCode when available is false; null otherwise."
+        },
+        "hint": {
+          "type": ["string", "null"],
+          "description": "Actionable remediation hint for human/agent operators when unavailable."
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Optional probe metadata (e.g., hypervisor type, ABI, API level, device serial)."
+        }
+      }
+    },
+    "CapabilityReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selected_mode",
+        "reason",
+        "probed_at",
+        "modes",
+        "unsupported_in_selected_mode"
+      ],
+      "properties": {
+        "selected_mode": {
+          "type": "string",
+          "enum": ["render", "emulator", "device", "none"],
+          "description": "Currently selected mode, or 'none' if no mode is viable."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Human- and agent-readable explanation of why selected_mode was chosen."
+        },
+        "probed_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["render", "emulator", "device"],
+          "properties": {
+            "render": { "$ref": "#/$defs/ModeCapability" },
+            "emulator": { "$ref": "#/$defs/ModeCapability" },
+            "device": { "$ref": "#/$defs/ModeCapability" }
+          }
+        },
+        "unsupported_in_selected_mode": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CapabilityFeature" },
+          "uniqueItems": true,
+          "description": "Explicit list of features unsupported in selected_mode so callers never assume silent parity."
+        }
+      },
+      "description": "Honest host and target capability manifest returned at handshake, in install/launch responses, and on capability errors."
+    },
+    "ErrorCategory": {
+      "type": "string",
+      "enum": [
+        "validation",
+        "capability",
+        "session",
+        "target",
+        "selector",
+        "timeout",
+        "security",
+        "internal"
+      ],
+      "description": "High-level failure classification."
+    },
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "INVALID_ARGUMENT",
+        "IDEMPOTENCY_CONFLICT",
+        "SESSION_NOT_FOUND",
+        "SESSION_EXPIRED",
+        "SESSION_BUSY",
+        "CAPABILITY_UNSUPPORTED",
+        "NO_HARDWARE_VIRT",
+        "NO_ADB_DEVICE",
+        "DEVICE_UNAUTHORIZED",
+        "DEVICE_OFFLINE",
+        "ABI_MISMATCH",
+        "APK_INVALID",
+        "INSTALL_FAILED",
+        "LAUNCH_FAILED",
+        "APP_CRASHED",
+        "ELEMENT_NOT_FOUND",
+        "AMBIGUOUS_SELECTOR",
+        "ELEMENT_NOT_ACTIONABLE",
+        "SNAPSHOT_NOT_FOUND",
+        "SNAPSHOT_EXISTS",
+        "ASSERTION_FAILED",
+        "TIMEOUT",
+        "PATH_TRAVERSAL_BLOCKED",
+        "SECURITY_POLICY_DENIED",
+        "INTERNAL_ERROR"
+      ],
+      "description": "Stable structured error code taxonomy."
+    },
+    "StructuredError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "category",
+        "retryable",
+        "mode",
+        "capability_gap",
+        "message",
+        "hint",
+        "audit_id"
+      ],
+      "properties": {
+        "code": { "$ref": "#/$defs/ErrorCode" },
+        "category": { "$ref": "#/$defs/ErrorCategory" },
+        "retryable": {
+          "type": "boolean",
+          "description": "True if retrying the operation (or retrying with idempotency_key) may succeed."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["render", "emulator", "device", "none"],
+          "description": "Execution mode active when the error occurred."
+        },
+        "capability_gap": {
+          "type": ["string", "null"],
+          "description": "Missing CapabilityFeature or host/target prerequisite when failure stems from mode limits; null otherwise."
+        },
+        "message": {
+          "type": "string",
+          "description": "Concise diagnostic message with sensitive fields redacted."
+        },
+        "hint": {
+          "type": "string",
+          "description": "Actionable next step for the agent or operator."
+        },
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": {
+          "type": ["string", "null"],
+          "pattern": "^ses_[a-zA-Z0-9_-]{8,64}$",
+          "description": "Associated session ID if known."
+        },
+        "capability_report": {
+          "$ref": "#/$defs/CapabilityReport",
+          "description": "Included when the error relates to mode selection, probing, or capability gaps."
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Optional machine-readable error context."
+        }
+      }
+    },
+    "ErrorEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "error"],
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "const": false
+        },
+        "error": { "$ref": "#/$defs/StructuredError" }
+      },
+      "description": "Canonical JSON error envelope returned by the control plane and inside MCP error payloads."
+    },
+    "ActorIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent_id", "client_name", "transport"],
+      "properties": {
+        "agent_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated principal or local OS user/token subject."
+        },
+        "client_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "MCP clientInfo.name from initialize handshake."
+        },
+        "client_version": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "transport": {
+          "type": "string",
+          "enum": ["stdio", "localhost_http", "unix_socket"]
+        }
+      }
+    },
+    "AuditRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "audit_id",
+        "timestamp",
+        "session_id",
+        "actor",
+        "tool",
+        "mode",
+        "idempotency_key",
+        "idempotency_replayed",
+        "args_sha256",
+        "args_redacted",
+        "redactions_applied",
+        "outcome",
+        "error_code",
+        "duration_ms"
+      ],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Monotonically increasing append-only log sequence number."
+        },
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "timestamp": { "$ref": "#/$defs/Timestamp" },
+        "session_id": {
+          "type": ["string", "null"],
+          "pattern": "^ses_[a-zA-Z0-9_-]{8,64}$"
+        },
+        "actor": { "$ref": "#/$defs/ActorIdentity" },
+        "tool": { "$ref": "#/$defs/ToolName" },
+        "mode": {
+          "type": "string",
+          "enum": ["render", "emulator", "device", "none"]
+        },
+        "idempotency_key": {
+          "type": ["string", "null"],
+          "pattern": "^[a-zA-Z0-9._:-]{1,128}$"
+        },
+        "idempotency_replayed": { "type": "boolean" },
+        "args_sha256": { "$ref": "#/$defs/Sha256" },
+        "args_redacted": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Tool arguments with secrets, passwords, and sensitive headers replaced by '[REDACTED]'."
+        },
+        "redactions_applied": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["ok", "error"]
+        },
+        "error_code": {
+          "oneOf": [
+            { "$ref": "#/$defs/ErrorCode" },
+            { "type": "null" }
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "Append-only audit log entry recorded for every tool invocation."
+    },
+    "Bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "top", "right", "bottom"],
+      "properties": {
+        "left": { "type": "integer", "minimum": 0 },
+        "top": { "type": "integer", "minimum": 0 },
+        "right": { "type": "integer", "minimum": 0 },
+        "bottom": { "type": "integer", "minimum": 0 }
+      },
+      "description": "Screen pixel bounding box [left, top, right, bottom]."
+    },
+    "Coords": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 }
+      },
+      "description": "Explicit screen coordinate fallback for opaque canvas/game views."
+    },
+    "TextMatchMode": {
+      "type": "string",
+      "enum": ["exact", "contains", "regex"],
+      "default": "exact"
+    },
+    "NodeRole": {
+      "type": "string",
+      "enum": [
+        "window",
+        "container",
+        "button",
+        "text",
+        "input",
+        "checkbox",
+        "switch",
+        "radio",
+        "image",
+        "list",
+        "list_item",
+        "tab",
+        "dialog",
+        "webview",
+        "canvas",
+        "unknown"
+      ],
+      "description": "Normalized semantic UI role across View, Compose, and Accessibility trees."
+    },
+    "Selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "node_ref": {
+          "type": "string",
+          "pattern": "^n_[a-zA-Z0-9_-]{1,64}$",
+          "description": "Synthetic node reference from a recent tree response."
+        },
+        "resource_id": {
+          "type": "string",
+          "description": "Android view/resource ID (full 'pkg:id/foo' or short 'foo')."
+        },
+        "text": {
+          "type": "string",
+          "description": "Visible text or input text value."
+        },
+        "text_match": { "$ref": "#/$defs/TextMatchMode" },
+        "content_desc": {
+          "type": "string",
+          "description": "Accessibility contentDescription."
+        },
+        "content_desc_match": { "$ref": "#/$defs/TextMatchMode" },
+        "role": { "$ref": "#/$defs/NodeRole" },
+        "class_name": {
+          "type": "string",
+          "description": "Framework class name (e.g., android.widget.Button)."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0-based disambiguation index when multiple nodes match."
+        },
+        "within": {
+          "$ref": "#/$defs/Selector",
+          "description": "Restrict matching to descendants of the node matched by this parent selector."
+        },
+        "must_be_visible": {
+          "type": "boolean",
+          "default": true
+        },
+        "must_be_enabled": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "description": "Semantic selector used to resolve UI nodes without brittle coordinates."
+    },
+    "TreeNodeState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "visible",
+        "enabled",
+        "clickable",
+        "editable",
+        "scrollable",
+        "checked",
+        "selected",
+        "focused",
+        "password"
+      ],
+      "properties": {
+        "visible": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "clickable": { "type": "boolean" },
+        "editable": { "type": "boolean" },
+        "scrollable": { "type": "boolean" },
+        "checked": { "type": "boolean" },
+        "selected": { "type": "boolean" },
+        "focused": { "type": "boolean" },
+        "password": { "type": "boolean" }
+      }
+    },
+    "TreeNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "role", "bounds", "state"],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^n_[a-zA-Z0-9_-]{1,64}$"
+        },
+        "role": { "$ref": "#/$defs/NodeRole" },
+        "resource_id": { "type": ["string", "null"] },
+        "text": { "type": ["string", "null"] },
+        "content_desc": { "type": ["string", "null"] },
+        "hint": { "type": ["string", "null"] },
+        "class_name": { "type": ["string", "null"] },
+        "bounds": { "$ref": "#/$defs/Bounds" },
+        "state": { "$ref": "#/$defs/TreeNodeState" },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TreeNode" }
+        }
+      },
+      "description": "Compact canonical semantic UI node. Password fields redact text to '[REDACTED]'."
+    },
+    "TreeDiffChangedNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "changed_fields", "node"],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^n_[a-zA-Z0-9_-]{1,64}$"
+        },
+        "changed_fields": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "node": { "$ref": "#/$defs/TreeNode" }
+      }
+    },
+    "TreeDiffAddedNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parent_ref", "node"],
+      "properties": {
+        "parent_ref": {
+          "type": ["string", "null"],
+          "pattern": "^n_[a-zA-Z0-9_-]{1,64}$"
+        },
+        "node": { "$ref": "#/$defs/TreeNode" }
+      }
+    },
+    "TreeDiff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "screen_changed",
+        "added",
+        "removed",
+        "changed",
+        "unchanged_count"
+      ],
+      "properties": {
+        "screen_changed": { "type": "boolean" },
+        "added": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TreeDiffAddedNode" }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^n_[a-zA-Z0-9_-]{1,64}$"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TreeDiffChangedNode" }
+        },
+        "unchanged_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "TreeSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rev_id", "root_package", "root_activity", "root"],
+      "properties": {
+        "rev_id": { "type": "integer", "minimum": 1 },
+        "root_package": { "type": "string" },
+        "root_activity": { "type": ["string", "null"] },
+        "root": { "$ref": "#/$defs/TreeNode" }
+      }
+    },
+    "ScreenshotArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "mime_type",
+        "width",
+        "height",
+        "bytes",
+        "sha256",
+        "data_base64",
+        "captured_at"
+      ],
+      "properties": {
+        "format": { "type": "string", "enum": ["webp", "png"] },
+        "mime_type": { "type": "string", "enum": ["image/webp", "image/png"] },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "$ref": "#/$defs/Sha256" },
+        "data_base64": { "type": "string", "minLength": 1 },
+        "captured_at": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "LogLevel": {
+      "type": "string",
+      "enum": ["verbose", "debug", "info", "warn", "error", "fatal"]
+    },
+    "LogEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "timestamp", "level", "tag", "message"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "timestamp": { "$ref": "#/$defs/Timestamp" },
+        "level": { "$ref": "#/$defs/LogLevel" },
+        "tag": { "type": "string" },
+        "pid": { "type": ["integer", "null"] },
+        "tid": { "type": ["integer", "null"] },
+        "package_name": { "type": ["string", "null"] },
+        "message": { "type": "string" }
+      }
+    },
+    "NetworkMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+          },
+          "uniqueItems": true
+        },
+        "host": { "type": "string" },
+        "path_pattern": { "type": "string" },
+        "path_match_type": {
+          "type": "string",
+          "enum": ["exact", "prefix", "regex"],
+          "default": "exact"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "NetworkBehavior": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["mock", "fault", "passthrough"]
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "body": { "type": "string" },
+        "body_base64": { "type": "string" },
+        "delay_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120000,
+          "default": 0
+        },
+        "fault_type": {
+          "type": "string",
+          "enum": ["timeout", "connection_reset", "dns_error", "throttle"]
+        },
+        "record": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "mock" } } },
+          "then": { "required": ["status"] }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "fault" } } },
+          "then": { "required": ["fault_type"] }
+        }
+      ]
+    },
+    "NetworkRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "match", "behavior"],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,64}$"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "default": 100
+        },
+        "enabled": { "type": "boolean", "default": true },
+        "times": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "Optional max match count; null means unlimited."
+        },
+        "match": { "$ref": "#/$defs/NetworkMatch" },
+        "behavior": { "$ref": "#/$defs/NetworkBehavior" }
+      }
+    },
+    "RecordedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "timestamp",
+        "method",
+        "url",
+        "matched_rule_id",
+        "outcome_status"
+      ],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "timestamp": { "$ref": "#/$defs/Timestamp" },
+        "method": { "type": "string" },
+        "url": { "type": "string" },
+        "headers_redacted": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "body_preview": { "type": ["string", "null"] },
+        "matched_rule_id": { "type": ["string", "null"] },
+        "outcome_status": { "type": ["integer", "null"] },
+        "duration_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "EnvTime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["iso8601"],
+      "properties": {
+        "iso8601": { "$ref": "#/$defs/Timestamp" },
+        "freeze": { "type": "boolean", "default": false }
+      }
+    },
+    "EnvLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["latitude", "longitude"],
+      "properties": {
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+        "altitude_m": { "type": "number", "default": 0 },
+        "accuracy_m": { "type": "number", "minimum": 0, "default": 5 },
+        "speed_mps": { "type": "number", "minimum": 0, "default": 0 }
+      }
+    },
+    "AssertionSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tree_exists",
+            "tree_not_exists",
+            "text_equals",
+            "text_contains",
+            "node_state",
+            "node_count",
+            "activity_is",
+            "package_is",
+            "log_contains",
+            "log_not_contains",
+            "network_called",
+            "network_not_called"
+          ]
+        },
+        "selector": { "$ref": "#/$defs/Selector" },
+        "expected_text": { "type": "string" },
+        "expected_state": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "visible": { "type": "boolean" },
+            "enabled": { "type": "boolean" },
+            "clickable": { "type": "boolean" },
+            "editable": { "type": "boolean" },
+            "checked": { "type": "boolean" },
+            "selected": { "type": "boolean" },
+            "focused": { "type": "boolean" }
+          }
+        },
+        "expected_count": { "type": "integer", "minimum": 0 },
+        "count_op": {
+          "type": "string",
+          "enum": ["eq", "gte", "lte"],
+          "default": "eq"
+        },
+        "expected_value": { "type": "string" },
+        "log_level_min": { "$ref": "#/$defs/LogLevel" },
+        "log_tag": { "type": "string" },
+        "network_match": { "$ref": "#/$defs/NetworkMatch" },
+        "min_calls": { "type": "integer", "minimum": 1, "default": 1 }
+      }
+    },
+    "AssertionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "kind", "passed", "message"],
+      "properties": {
+        "id": { "type": ["string", "null"] },
+        "index": { "type": "integer", "minimum": 0 },
+        "kind": { "type": "string" },
+        "passed": { "type": "boolean" },
+        "message": { "type": "string" },
+        "actual": {}
+      }
+    },
+
+    "InstallInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apk_path"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ModeOrAuto", "default": "auto" },
+        "device_serial": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Target ADB serial when selecting device mode."
+        },
+        "refresh_capabilities": { "type": "boolean", "default": false },
+        "apk_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path to APK artifact; canonicalized and magic-byte validated server-side."
+        },
+        "grant_permissions": { "type": "boolean", "default": true },
+        "replace_existing": { "type": "boolean", "default": true },
+        "allow_downgrade": { "type": "boolean", "default": false },
+        "idempotency_key": { "$ref": "#/$defs/IdempotencyKey" }
+      }
+    },
+    "InstallOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "idempotency_replayed",
+        "package_name",
+        "version_code",
+        "version_name",
+        "apk_sha256",
+        "abi_selected",
+        "granted_permissions",
+        "capability_report"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "idempotency_replayed": { "type": "boolean" },
+        "package_name": { "type": "string" },
+        "version_code": { "type": "integer", "minimum": 0 },
+        "version_name": { "type": "string" },
+        "apk_sha256": { "$ref": "#/$defs/Sha256" },
+        "abi_selected": { "type": "string" },
+        "granted_permissions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "capability_report": { "$ref": "#/$defs/CapabilityReport" }
+      }
+    },
+
+    "LaunchInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package_name"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ModeOrAuto", "default": "auto" },
+        "device_serial": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "refresh_capabilities": { "type": "boolean", "default": false },
+        "package_name": { "type": "string", "minLength": 1 },
+        "activity": { "type": "string", "minLength": 1 },
+        "intent_action": { "type": "string" },
+        "intent_data": { "type": "string" },
+        "intent_extras": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean"]
+          }
+        },
+        "clear_app_data": { "type": "boolean", "default": false },
+        "stop_existing": { "type": "boolean", "default": true },
+        "wait_for_idle_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000,
+          "default": 5000
+        },
+        "include_tree": { "type": "boolean", "default": true },
+        "idempotency_key": { "$ref": "#/$defs/IdempotencyKey" }
+      }
+    },
+    "LaunchOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "idempotency_replayed",
+        "package_name",
+        "activity",
+        "pid",
+        "launch_duration_ms",
+        "capability_report",
+        "initial_tree"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "idempotency_replayed": { "type": "boolean" },
+        "package_name": { "type": "string" },
+        "activity": { "type": "string" },
+        "pid": { "type": ["integer", "null"], "minimum": 1 },
+        "launch_duration_ms": { "type": "integer", "minimum": 0 },
+        "capability_report": { "$ref": "#/$defs/CapabilityReport" },
+        "initial_tree": {
+          "oneOf": [
+            { "$ref": "#/$defs/TreeSnapshot" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+
+    "TreeInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "format": {
+          "type": "string",
+          "enum": ["full", "diff"],
+          "description": "Defaults to 'diff' when since_rev is supplied, otherwise 'full'."
+        },
+        "since_rev": { "type": "integer", "minimum": 1 },
+        "max_depth": { "type": "integer", "minimum": 1, "maximum": 64, "default": 20 },
+        "max_nodes": { "type": "integer", "minimum": 1, "maximum": 2000, "default": 250 },
+        "include_invisible": { "type": "boolean", "default": false },
+        "include_decorative": { "type": "boolean", "default": false },
+        "root_selector": { "$ref": "#/$defs/Selector" }
+      }
+    },
+    "TreeOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "tree_source",
+        "rev_id",
+        "base_rev_id",
+        "format_returned",
+        "fallback_reason",
+        "root_package",
+        "root_activity",
+        "captured_at",
+        "pruned_node_count",
+        "truncated",
+        "root",
+        "diff"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "tree_source": {
+          "type": "string",
+          "enum": ["robolectric_shadow", "accessibility_uiautomator"]
+        },
+        "rev_id": { "type": "integer", "minimum": 1 },
+        "base_rev_id": { "type": ["integer", "null"], "minimum": 1 },
+        "format_returned": { "type": "string", "enum": ["full", "diff"] },
+        "fallback_reason": { "type": ["string", "null"] },
+        "root_package": { "type": "string" },
+        "root_activity": { "type": ["string", "null"] },
+        "captured_at": { "$ref": "#/$defs/Timestamp" },
+        "pruned_node_count": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" },
+        "root": {
+          "oneOf": [{ "$ref": "#/$defs/TreeNode" }, { "type": "null" }]
+        },
+        "diff": {
+          "oneOf": [{ "$ref": "#/$defs/TreeDiff" }, { "type": "null" }]
+        }
+      }
+    },
+
+    "ActInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id", "action"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "action": {
+          "type": "string",
+          "enum": [
+            "tap",
+            "long_press",
+            "double_tap",
+            "type",
+            "clear",
+            "swipe",
+            "scroll",
+            "back",
+            "home",
+            "keyevent",
+            "wait_idle"
+          ]
+        },
+        "selector": { "$ref": "#/$defs/Selector" },
+        "coords": { "$ref": "#/$defs/Coords" },
+        "text": { "type": "string" },
+        "clear_before_type": { "type": "boolean", "default": false },
+        "direction": { "type": "string", "enum": ["up", "down", "left", "right"] },
+        "distance_ratio": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1.0,
+          "default": 0.6
+        },
+        "duration_ms": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "key_code": { "type": ["string", "integer"] },
+        "timeout_ms": { "type": "integer", "minimum": 0, "maximum": 30000, "default": 5000 },
+        "wait_idle_ms": { "type": "integer", "minimum": 0, "maximum": 15000, "default": 1000 },
+        "return_diff": { "type": "boolean", "default": true },
+        "idempotency_key": { "$ref": "#/$defs/IdempotencyKey" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "const": "type" } } },
+          "then": { "required": ["text"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "keyevent" } } },
+          "then": { "required": ["key_code"] }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["swipe", "scroll"] } } },
+          "then": { "required": ["direction"] }
+        }
+      ]
+    },
+    "ActOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "idempotency_replayed",
+        "input_source",
+        "action",
+        "target_ref",
+        "target_bounds",
+        "redacted_echo",
+        "before_rev_id",
+        "after_rev_id",
+        "diff"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "idempotency_replayed": { "type": "boolean" },
+        "input_source": {
+          "type": "string",
+          "enum": ["robolectric_dispatch", "accessibility_uiautomator", "adb_input"]
+        },
+        "action": { "type": "string" },
+        "target_ref": {
+          "type": ["string", "null"],
+          "pattern": "^n_[a-zA-Z0-9_-]{1,64}$"
+        },
+        "target_bounds": {
+          "oneOf": [{ "$ref": "#/$defs/Bounds" }, { "type": "null" }]
+        },
+        "redacted_echo": { "type": "boolean" },
+        "before_rev_id": { "type": "integer", "minimum": 1 },
+        "after_rev_id": { "type": "integer", "minimum": 1 },
+        "diff": {
+          "oneOf": [{ "$ref": "#/$defs/TreeDiff" }, { "type": "null" }]
+        }
+      }
+    },
+
+    "ScreenshotInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "format": { "type": "string", "enum": ["webp", "png"], "default": "webp" },
+        "quality": { "type": "integer", "minimum": 1, "maximum": 100, "default": 80 },
+        "scale": { "type": "number", "minimum": 0.1, "maximum": 1.0, "default": 1.0 },
+        "crop_bounds": { "$ref": "#/$defs/Bounds" },
+        "crop_selector": { "$ref": "#/$defs/Selector" },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 10485760,
+          "default": 2097152
+        }
+      }
+    },
+    "ScreenshotOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "mode_fidelity",
+        "rev_id",
+        "screenshot"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "mode_fidelity": {
+          "type": "string",
+          "enum": ["software_layout_approx", "virtual_framebuffer", "device_screencap"],
+          "description": "Explicitly discloses whether pixels come from software layout approximation, VM framebuffer, or physical screencap."
+        },
+        "rev_id": { "type": ["integer", "null"], "minimum": 1 },
+        "screenshot": { "$ref": "#/$defs/ScreenshotArtifact" }
+      }
+    },
+
+    "LogsInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "cursor": { "type": ["string", "null"] },
+        "tail": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 100 },
+        "level_min": { "$ref": "#/$defs/LogLevel", "default": "info" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "package_name": { "type": "string" },
+        "query": { "type": "string" },
+        "since_ts": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "LogsOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "log_source",
+        "entries",
+        "next_cursor",
+        "has_more",
+        "dropped_count",
+        "redactions_applied"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "log_source": {
+          "type": "string",
+          "enum": ["jvm_shadow_log", "logcat"]
+        },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/LogEntry" }
+        },
+        "next_cursor": { "type": "string" },
+        "has_more": { "type": "boolean" },
+        "dropped_count": { "type": "integer", "minimum": 0 },
+        "redactions_applied": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "NetworkInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id", "operation"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "set_rules",
+            "add_rules",
+            "remove_rules",
+            "clear_rules",
+            "list_rules",
+            "get_recorded"
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/NetworkRule" }
+        },
+        "rule_ids": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "egress_policy": {
+          "type": "string",
+          "enum": ["deny_unmatched", "allow_passthrough"]
+        },
+        "recorded_cursor": { "type": ["string", "null"] },
+        "recorded_limit": { "type": "integer", "minimum": 1, "maximum": 500, "default": 50 },
+        "idempotency_key": { "$ref": "#/$defs/IdempotencyKey" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "operation": { "enum": ["set_rules", "add_rules"] } } },
+          "then": { "required": ["rules"] }
+        },
+        {
+          "if": { "properties": { "operation": { "const": "remove_rules" } } },
+          "then": { "required": ["rule_ids"] }
+        }
+      ]
+    },
+    "NetworkOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "idempotency_replayed",
+        "interception_scope",
+        "operation",
+        "egress_policy",
+        "rules",
+        "recorded_requests",
+        "next_recorded_cursor"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "idempotency_replayed": { "type": "boolean" },
+        "interception_scope": {
+          "type": "string",
+          "enum": ["jvm_http_shadow", "emulator_virtio_proxy", "adb_reverse_proxy"]
+        },
+        "operation": { "type": "string" },
+        "egress_policy": {
+          "type": "string",
+          "enum": ["deny_unmatched", "allow_passthrough"]
+        },
+        "rules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/NetworkRule" }
+        },
+        "recorded_requests": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/RecordedRequest" }
+        },
+        "next_recorded_cursor": { "type": ["string", "null"] }
+      }
+    },
+
+    "EnvInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "time": { "$ref": "#/$defs/EnvTime" },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "IANA timezone name, e.g. 'America/New_York'."
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$",
+          "description": "BCP-47 locale tag, e.g. 'en-US'."
+        },
+        "location": { "$ref": "#/$defs/EnvLocation" },
+        "clear": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["time", "timezone", "locale", "location", "all"]
+          },
+          "uniqueItems": true
+        },
+        "idempotency_key": { "$ref": "#/$defs/IdempotencyKey" }
+      }
+    },
+    "EnvOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "idempotency_replayed",
+        "active_overrides",
+        "mechanisms"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "idempotency_replayed": { "type": "boolean" },
+        "active_overrides": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["time", "timezone", "locale", "location"],
+          "properties": {
+            "time": {
+              "oneOf": [{ "$ref": "#/$defs/EnvTime" }, { "type": "null" }]
+            },
+            "timezone": { "type": ["string", "null"] },
+            "locale": { "type": ["string", "null"] },
+            "location": {
+              "oneOf": [{ "$ref": "#/$defs/EnvLocation" }, { "type": "null" }]
+            }
+          }
+        },
+        "mechanisms": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Per-field backend mechanism used (e.g., robolectric_shadow, qemu_rtc, mock_location_provider)."
+        }
+      }
+    },
+
+    "SnapshotInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id", "name"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,64}$"
+        },
+        "description": { "type": "string", "maxLength": 256 },
+        "overwrite": { "type": "boolean", "default": false },
+        "idempotency_key": { "$ref": "#/$defs/IdempotencyKey" }
+      }
+    },
+    "SnapshotOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "idempotency_replayed",
+        "snapshot_scope",
+        "name",
+        "created_at",
+        "size_bytes"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "idempotency_replayed": { "type": "boolean" },
+        "snapshot_scope": {
+          "type": "string",
+          "enum": ["jvm_memory", "vm_disk_ram"]
+        },
+        "name": { "type": "string" },
+        "created_at": { "$ref": "#/$defs/Timestamp" },
+        "size_bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "ResetInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id", "target"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "target": {
+          "type": "string",
+          "enum": ["snapshot", "clean_boot", "app_data", "session"]
+        },
+        "snapshot_name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,64}$"
+        },
+        "package_name": { "type": "string", "minLength": 1 },
+        "preserve_permissions": { "type": "boolean", "default": true },
+        "idempotency_key": { "$ref": "#/$defs/IdempotencyKey" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "target": { "const": "snapshot" } } },
+          "then": { "required": ["snapshot_name"] }
+        }
+      ]
+    },
+    "ResetOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "idempotency_replayed",
+        "reset_scope",
+        "target",
+        "snapshot_name",
+        "session_closed",
+        "duration_ms",
+        "rev_id"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "idempotency_replayed": { "type": "boolean" },
+        "reset_scope": {
+          "type": "string",
+          "enum": ["jvm_memory", "vm_snapshot", "app_data", "session"]
+        },
+        "target": { "type": "string" },
+        "snapshot_name": { "type": ["string", "null"] },
+        "session_closed": { "type": "boolean" },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "rev_id": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+
+    "AssertInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id", "assertions"],
+      "properties": {
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "match": {
+          "type": "string",
+          "enum": ["all", "any"],
+          "default": "all"
+        },
+        "assertions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/AssertionSpec" }
+        },
+        "timeout_ms": { "type": "integer", "minimum": 0, "maximum": 30000, "default": 3000 },
+        "poll_interval_ms": { "type": "integer", "minimum": 50, "maximum": 2000, "default": 200 },
+        "capture_screenshot_on_failure": { "type": "boolean", "default": true }
+      }
+    },
+    "AssertOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audit_id",
+        "session_id",
+        "mode",
+        "passed",
+        "match",
+        "results",
+        "duration_ms",
+        "rev_id",
+        "failure_screenshot"
+      ],
+      "properties": {
+        "audit_id": { "$ref": "#/$defs/AuditId" },
+        "session_id": { "$ref": "#/$defs/SessionId" },
+        "mode": { "$ref": "#/$defs/ExecutionMode" },
+        "passed": { "type": "boolean" },
+        "match": { "type": "string", "enum": ["all", "any"] },
+        "results": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AssertionResult" }
+        },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "rev_id": { "type": ["integer", "null"], "minimum": 1 },
+        "failure_screenshot": {
+          "oneOf": [
+            { "$ref": "#/$defs/ScreenshotArtifact" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+
+    "ToolInputEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "input"],
+      "properties": {
+        "tool": { "$ref": "#/$defs/ToolName" },
+        "input": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "tool": { "const": "install" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/InstallInput" } } } },
+        { "if": { "properties": { "tool": { "const": "launch" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/LaunchInput" } } } },
+        { "if": { "properties": { "tool": { "const": "tree" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/TreeInput" } } } },
+        { "if": { "properties": { "tool": { "const": "act" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/ActInput" } } } },
+        { "if": { "properties": { "tool": { "const": "screenshot" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/ScreenshotInput" } } } },
+        { "if": { "properties": { "tool": { "const": "logs" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/LogsInput" } } } },
+        { "if": { "properties": { "tool": { "const": "network" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/NetworkInput" } } } },
+        { "if": { "properties": { "tool": { "const": "env" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/EnvInput" } } } },
+        { "if": { "properties": { "tool": { "const": "snapshot" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/SnapshotInput" } } } },
+        { "if": { "properties": { "tool": { "const": "reset" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/ResetInput" } } } },
+        { "if": { "properties": { "tool": { "const": "assert" } } }, "then": { "properties": { "input": { "$ref": "#/$defs/AssertInput" } } } }
+      ]
+    },
+    "ToolOutputEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "tool", "output"],
+      "properties": {
+        "ok": { "type": "boolean", "const": true },
+        "tool": { "$ref": "#/$defs/ToolName" },
+        "output": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "tool": { "const": "install" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/InstallOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "launch" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/LaunchOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "tree" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/TreeOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "act" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/ActOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "screenshot" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/ScreenshotOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "logs" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/LogsOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "network" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/NetworkOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "env" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/EnvOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "snapshot" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/SnapshotOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "reset" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/ResetOutput" } } } },
+        { "if": { "properties": { "tool": { "const": "assert" } } }, "then": { "properties": { "output": { "$ref": "#/$defs/AssertOutput" } } } }
+      ]
+    }
+  }
+}

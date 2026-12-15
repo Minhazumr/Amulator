@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Tauri serves this folder as frontendDist. No remote assets, no CDN:
+       everything below must work offline inside the system webview. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost">
+  <title>Amulator — sample</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Native window decorations are left to the OS/Tauri shell.
+       Never draw fake minimise/maximise/close or traffic lights here. -->
+  <header class="app-bar">
+    <span class="mark" aria-hidden="true">A</span>
+    <span class="app-name">Amulator</span>
+    <span class="badge badge-sample" title="All data on every screen is sample data">SAMPLE</span>
+    <form class="search" role="search" id="search-form">
+      <label class="visually-hidden" for="search-input">Search sample tests</label>
+      <input id="search-input" type="search" placeholder="Search sample tests"
+             autocomplete="off" spellcheck="false">
+    </form>
+  </header>
+
+  <div class="shell">
+    <nav class="nav" aria-label="Main">
+      <button type="button" class="nav-item" data-route="home" aria-label="Home" aria-current="page">
+        <span aria-hidden="true">⌂</span> <span class="nav-label">Home</span>
+      </button>
+      <button type="button" class="nav-item" data-route="session" aria-label="Running">
+        <span aria-hidden="true">▶</span> <span class="nav-label">Running</span>
+      </button>
+      <button type="button" class="nav-item" data-route="results" aria-label="Results">
+        <span aria-hidden="true">✓</span> <span class="nav-label">Results</span>
+      </button>
+      <button type="button" class="nav-item" data-route="devices" aria-label="Devices">
+        <span aria-hidden="true">▣</span> <span class="nav-label">Devices</span>
+      </button>
+      <span class="nav-spacer"></span>
+      <button type="button" class="nav-item" data-route="settings" aria-label="Settings">
+        <span aria-hidden="true">⚙</span> <span class="nav-label">Settings</span>
+      </button>
+    </nav>
+
+    <main id="main" tabindex="-1">
+      <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
+      <noscript>
+        <p class="info-bar">JavaScript is off, so the sample screens cannot load.
+          Nothing is connected either way.</p>
+      </noscript>
+
+      <!-- Home -->
+      <section class="view" id="view-home" aria-labelledby="home-title">
+        <div class="command-bar">
+          <h1 id="home-title">Home</h1>
+          <span class="spacer"></span>
+          <label class="btn btn-primary" for="app-file">Open app file</label>
+          <input class="visually-hidden" id="app-file" type="file" accept=".apk,.aab">
+          <button type="button" class="btn" id="check-computer">Check this computer</button>
+        </div>
+        <p class="info-bar" id="home-info"><strong>Sample data.</strong> Nothing is connected.
+          This static frontend has no emulator, preview engine, or phone behind it yet.</p>
+        <p class="muted">Open an app file. Amulator checks it and reports plainly
+          what passed or failed.</p>
+        <div class="card">
+          <table>
+            <caption class="visually-hidden">Ways to run an app, sample state and limits</caption>
+            <thead><tr><th scope="col">Mode</th><th scope="col" id="modes-state-head">State (sample)</th><th scope="col">Limit</th></tr></thead>
+            <tbody id="modes-body"></tbody>
+          </table>
+        </div>
+        <h2>Recent (sample)</h2>
+        <ul class="plain-list" id="recent-list"></ul>
+      </section>
+
+      <!-- Session / Running -->
+      <section class="view" id="view-session" aria-labelledby="session-title" hidden>
+        <div class="command-bar">
+          <h1 id="session-title">Running — recording a transaction</h1>
+          <span class="badge badge-sample">SAMPLE</span>
+          <span class="spacer"></span>
+          <button type="button" class="btn" id="pause-session" aria-pressed="false">Pause</button>
+          <button type="button" class="btn" id="stop-session">Stop</button>
+        </div>
+        <p class="info-bar"><strong>Sample session.</strong> No app is running.
+          Preview is not real Android.</p>
+        <div class="session-grid">
+          <figure class="phone" aria-label="Sample preview of the app screen">
+            <figcaption class="muted small">Preview — not real Android (sample)</figcaption>
+            <p class="phone-balance">৳85,231</p>
+            <p class="muted">Liquid balances</p>
+            <p>Cash <strong>৳8,450</strong></p>
+            <p>bKash <strong>৳14,281</strong></p>
+            <p lang="bn">বাজারে ৫০০ টাকা খরচ</p>
+          </figure>
+          <div>
+            <p id="session-step-label"><strong>Step 3 of 5:</strong> Saving the expense…</p>
+            <div class="progress" role="progressbar" id="session-progress"
+                 aria-label="Sample session progress"
+                 aria-valuemin="0" aria-valuemax="5" aria-valuenow="3">
+              <span id="session-progress-fill"></span>
+            </div>
+            <ol class="steps" id="session-steps"></ol>
+            <p class="muted">Your agent is using the app like a person would.
+              (Sample wording — no agent is connected.)</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Results: multiple tests, failed expanded, passed/not-run collapsed -->
+      <section class="view" id="view-results" aria-labelledby="results-title" hidden>
+        <div class="command-bar">
+          <h1 id="results-title">Results</h1>
+          <span class="badge badge-sample" id="results-badge">SAMPLE</span>
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-primary" id="rerun-failed">Run failed tests again</button>
+        </div>
+        <p class="info-bar" id="results-info"><strong>Sample results.</strong> These tests did not run.
+          A failure here never opens developer details by itself.</p>
+        <p class="muted" id="results-summary"></p>
+        <p class="muted" id="results-filter-note" hidden></p>
+        <div id="results-groups"></div>
+      </section>
+
+      <!-- Devices -->
+      <section class="view" id="view-devices" aria-labelledby="devices-title" hidden>
+        <div class="command-bar"><h1 id="devices-title">Devices</h1>
+          <span class="badge badge-sample" id="devices-badge">SAMPLE</span></div>
+        <p class="info-bar" id="devices-info"><strong>Sample data.</strong> No phone or emulator is connected,
+          and this frontend cannot detect one.</p>
+        <div class="card">
+          <table>
+            <caption class="visually-hidden">Sample devices and their limits</caption>
+            <thead><tr><th scope="col">Device</th><th scope="col" id="devices-state-head">State (sample)</th><th scope="col">Limit</th></tr></thead>
+            <tbody id="devices-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section class="view" id="view-settings" aria-labelledby="settings-title" hidden>
+        <div class="command-bar"><h1 id="settings-title">Settings</h1>
+          <span class="badge badge-sample">SAMPLE</span></div>
+        <p class="info-bar"><strong>Sample settings.</strong> Choices here are kept
+          only in this window and change nothing outside it.</p>
+        <div class="card settings-card">
+          <label class="setting">
+            <input type="checkbox" id="setting-plain" checked>
+            Plain wording in results
+          </label>
+          <label class="setting">
+            <input type="checkbox" id="setting-screenshot" checked>
+            Screenshot only when a test fails
+          </label>
+          <label class="setting" for="setting-mode">Preferred mode (sample)</label>
+          <select id="setting-mode">
+            <option>Preview — not real Android</option>
+            <option>Full Android — needs virtualization</option>
+            <option>My phone — needs USB connection</option>
+          </select>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Developer details: collapsed by default, never auto-expanded,
+       including on failure. MCP / tree / logs / tokens live only here. -->
+  <footer class="status-bar">
+    <span id="status-text">Preview · Ready · Sample</span>
+    <details class="dev-details" id="dev-details">
+      <summary>Developer details</summary>
+      <div class="dev-panel">
+        <p id="dev-info"><strong>Sample developer data.</strong> No MCP server is connected to
+          this static frontend.</p>
+        <h2 id="dev-mcp-head">MCP (sample)</h2>
+        <pre id="dev-mcp"></pre>
+        <h2 id="dev-tree-head">Semantic tree (sample)</h2>
+        <pre id="dev-tree"></pre>
+        <h2 id="dev-logs-head">Logs (sample)</h2>
+        <pre id="dev-logs"></pre>
+        <h2 id="dev-tokens-head">Tokens (sample)</h2>
+        <p id="dev-tokens" class="muted"></p>
+      </div>
+    </details>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
