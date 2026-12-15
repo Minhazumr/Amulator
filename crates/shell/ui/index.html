@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amulator</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand"><span class="mark" aria-hidden="true">A</span> Amulator
+      <span class="badge">SAMPLE</span></div>
+    <ul>
+      <li><a class="selected" aria-current="page" href="#">Home</a></li>
+      <li><a href="#">Running</a></li>
+      <li><a href="#">Results</a></li>
+      <li><a href="#">Devices</a></li>
+    </ul>
+    <ul class="pinned"><li><a href="#">Settings</a></li></ul>
+  </nav>
+  <main class="content">
+    <div class="commandbar">
+      <h1>Home</h1>
+      <button id="probe" class="primary" type="button">Check this computer</button>
+    </div>
+    <div class="infobar" role="note">
+      <strong>Sample data.</strong> Preview is not real Android.
+      Full Android needs hardware virtualization or a connected device.
+      No test session is running.
+    </div>
+    <section class="card" aria-labelledby="ready-h">
+      <h2 id="ready-h">What can run here?</h2>
+      <p id="probe-status">Not checked yet. “Check this computer” asks the
+        Amulator core what this machine can actually do.</p>
+      <ul id="modes" class="modes"></ul>
+    </section>
+    <section class="card" aria-labelledby="next-h">
+      <h2 id="next-h">Start a test</h2>
+      <p>Not available in this spike build. The agent interface
+        (MCP, 11 tools) is the working surface; session drivers are
+        not implemented yet.</p>
+      <button type="button" disabled>Choose an app…</button>
+    </section>
+  </main>
+</div>
+<footer class="statusbar">
+  <span id="status-mode">Mode: not checked</span>
+  <span class="spacer"></span>
+  <details class="dev">
+    <summary>Developer details</summary>
+    <pre id="dev-json">Capability report JSON appears here after a check.
+MCP / tree / logs / tokens live here only, collapsed by default.</pre>
+  </details>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>
