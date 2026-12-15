@@ -105,7 +105,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t bundles < <(find crates/shell/target/release/bundle -type f)
+          bundles=(); while IFS= read -r f; do bundles+=("$f"); done < <(find crates/shell/target/release/bundle -type f)
           test "${#bundles[@]}" -gt 0
           extra=()
           if [ "${{ runner.os }}" != "Windows" ]; then extra+=(--require-ram); fi
