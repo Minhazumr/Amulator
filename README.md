@@ -1,9 +1,8 @@
 # Amulator
 
-> **Status: honest prototype / scaffold.** There is no working emulator,
-> MCP server, driver, or installable package in this repository yet.
-> What exists today is a concept, an architecture draft, and static UI
-> mockups. Nothing here should be presented as a shipped product.
+> **Status: honest prototype.** Fixture-backed MCP/render bridge and
+> Rust core exist and are tested; no real Android driver or installable
+> package yet. Nothing here should be presented as a shipped product.
 
 Android testing built for agents first — that is the goal, not a claim
 about current capability.
@@ -50,17 +49,19 @@ Full detail, including limits we will not hide, is in
   [`ui/index.html`](ui/index.html) combines the recommended direction:
   a Material You shell with a toggleable dark developer panel.
   All data in the mockups is sample data; no button talks to a device.
-- [`src/`](src/) and [`tests/`](tests/) — prototype stubs and tests; not a working emulator yet
-  describing what will live there. No source code yet.
+- [`src/`](src/), [`crates/`](crates/), [`app/`](app/), [`fixtures/`](fixtures/) —
+  Python MCP/render bridge (7/11 tools fixture-wired), Rust workspace,
+  Fluent GUI, BASE fixture, and tests. Logs/network/env/assert remain
+  structured-unimplemented; render is fixture-backed, not real Android.
 
-## Planned agent surface (spec only)
+## Agent surface
 
 `capabilities`, `start_session`, `install_apk`, `launch`,
 `get_ui_tree` (full/diff), `act`, `screenshot`, `logs`,
 `network_mock`, `set_env` (time/location/locale), `snapshot`,
-`reset`, `assert` — over MCP (stdio) or an authenticated localhost
-endpoint. None of these exist yet; see the architecture doc for the
-intended contract.
+`reset`, `assert` — over MCP (stdio). Install/launch/tree/act/
+screenshot/snapshot/reset are fixture-wired; the rest return structured
+unimplemented errors. See the architecture doc for the contract.
 
 ## Direction
 
