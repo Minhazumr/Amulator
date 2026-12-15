@@ -1,0 +1,102 @@
+# Unsigned dev packaging (Phase 4.5 / M6 skeleton). Builds GUI bundles for
+# Windows/macOS/Linux with `signing.identity = null` + ad-hoc mac signing.
+# NO signing, NO notarization, NO publishing — artifacts only. A release
+# workflow (signed + updater) is explicitly out of scope until the operator
+# provides certificates (see docs/packaging.md).
+name: build (unsigned dev)
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    tags:
+      - "v*"
+permissions:
+  contents: read
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows-x64
+            bundles: nsis,msi
+          - os: macos-latest
+            label: macos-arm64
+            bundles: app,dmg
+          - os: ubuntu-24.04
+            label: linux-x64
+            bundles: deb,rpm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Frontend + Python tests
+        shell: bash
+        run: |
+          node --test "ui/*.test.mjs"
+          python3 -m unittest discover -s tests -v
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust workspace tests (gate)
+        shell: bash
+        run: cargo test --workspace --locked
+      - name: Linux bundle deps (webkit/gtk)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Build unsigned bundles
+        shell: bash
+        env:
+          # Ad-hoc mac signing, no identity; updater artifacts disabled in
+          # tauri.conf.json (createUpdaterArtifacts: false).
+          APPLE_SIGNING_IDENTITY: "-"
+        run: |
+          cargo tauri build --no-sign --bundles "${{ matrix.bundles }}" \
+            --config crates/shell/tauri.conf.json
+      - name: Collect artifacts + checksums
+        shell: bash
+        run: |
+          mkdir -p dist
+          find target/release/bundle -type f \
+            \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' \
+               -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
+            -exec cp {} dist/ \;
+          cd dist
+          ls -la
+          if command -v sha256sum >/dev/null; then
+            sha256sum * > SHA256SUMS.txt
+          else
+            shasum -a 256 * > SHA256SUMS.txt
+          fi
+          cat SHA256SUMS.txt
+      - name: Size / RAM gate (M6 skeleton)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, sys
+          # Gate thresholds (M6 skeleton; tune with real measurements):
+          # bundle total <= 250 MB, release binary <= 120 MB.
+          dist = pathlib.Path('dist')
+          total = sum(p.stat().st_size for p in dist.iterdir() if p.is_file())
+          print(f'bundle total: {total/1e6:.1f} MB (gate 250 MB)')
+          if total > 250_000_000:
+              sys.exit('FAIL: bundle total exceeds 250 MB gate')
+          for cand in [pathlib.Path('target/release/amulator-shell'),
+                       pathlib.Path('target/release/amulator-shell.exe')]:
+              if cand.exists():
+                  mb = cand.stat().st_size/1e6
+                  print(f'{cand}: {mb:.1f} MB (gate 120 MB)')
+                  if cand.stat().st_size > 120_000_000:
+                      sys.exit('FAIL: binary exceeds 120 MB gate')
+          print('size gate: PASS (RAM gate: measure idle RSS manually, see docs/packaging.md)')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amulator-${{ matrix.label }}-unsigned-dev
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
