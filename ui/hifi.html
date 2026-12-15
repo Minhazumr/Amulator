@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Amulator — Windows Fluent hi-fi sample</title><style>
+:root{--bg:#f3f3f3;--layer:#fff;--ink:#1b1b1b;--m:#605e5c;--acc:#0067c0;--sel:#e5f1fb;--b:#e0e0e0;--ok:#107c10;--e:#c42b1c}
+*{box-sizing:border-box}body{margin:0;font:14px "Segoe UI Variable","Segoe UI",system-ui;background:var(--bg);color:var(--ink)}
+.win{max-width:1180px;margin:18px auto;background:var(--bg);border:1px solid #c8c8c8;border-radius:8px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.title{height:40px;display:flex;align-items:center;gap:10px;padding:0 0 0 12px;background:#eef3f8}.mark{width:20px;height:20px;background:var(--acc);color:#fff;border-radius:4px;display:grid;place-items:center;font-weight:700}
+.search{margin:auto;width:320px;background:#fff;border:1px solid var(--b);border-radius:4px;padding:5px 10px;color:var(--m)}
+.cap{display:flex}.cap span{width:46px;height:40px;display:grid;place-items:center}.cap .x:hover{background:#c42b1c;color:#fff}
+.shell{display:grid;grid-template-columns:240px 1fr;min-height:640px}.nav{background:#e9eff5;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.nav a{padding:9px 12px;border-radius:4px;color:var(--ink);text-decoration:none}.nav a.on{background:var(--sel);box-shadow:inset 3px 0 var(--acc);font-weight:600}
+.nav .sp{flex:1}main{background:var(--layer);padding:20px 28px}.cmd{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--b);padding-bottom:14px;margin-bottom:18px}
+h1{font-size:20px;margin:0}.btn{background:var(--acc);color:#fff;border:1px solid var(--acc);border-radius:4px;padding:7px 16px;min-height:36px;font-weight:600}
+.sec{background:#fff;border:1px solid #c8c8c8;border-radius:4px;padding:7px 14px;min-height:36px}.badge{border:1px solid #c8c8c8;border-radius:4px;padding:3px 8px;font-size:12px;color:var(--m);font-weight:600}
+.info{background:#fff4ce;border:1px solid #e6d28a;border-radius:4px;padding:10px 14px;margin:14px 0}.card{border:1px solid var(--b);border-radius:8px;padding:18px;margin:14px 0}
+table{width:100%;border-collapse:collapse}td,th{padding:11px 8px;border-bottom:1px solid var(--b);text-align:left}th{color:var(--m);font-size:12px}
+.ok{color:var(--ok);font-weight:600}.err{color:var(--e);font-weight:600}.mut{color:var(--m)}
+.status{height:32px;background:#eef3f8;border-top:1px solid var(--b);display:flex;justify-content:space-between;align-items:center;padding:0 12px;font-size:12px}
+.phone{width:300px;border:1px solid #c8c8c8;border-radius:24px;padding:18px;min-height:460px}.grid{display:grid;grid-template-columns:320px 1fr;gap:28px}
+.bar{height:4px;background:#e0e0e0}.bar i{display:block;width:60%;height:100%;background:var(--acc)}
+details{border:1px solid var(--b);border-radius:4px;padding:12px;margin:10px 0}summary{font-weight:600;cursor:pointer}
+.fail{background:#fdf3f2;border:1px solid #efc4c0;border-radius:8px;padding:16px}
+</style></head><body>
+<div class="win"><div class="title"><span class="mark">A</span><b>Amulator</b><span class="badge">SAMPLE</span><span class="search">Search</span><span class="cap"><span>—</span><span>□</span><span class="x">✕</span></span></div>
+<div class="shell"><nav class="nav"><a class="on">⌂&nbsp; Home</a><a>▶&nbsp; Running</a><a>✓&nbsp; Results</a><a>▣&nbsp; Devices</a><span class="sp"></span><a>⚙&nbsp; Settings</a></nav>
+<main><div class="cmd"><h1>Home</h1><span style="flex:1"></span><button class="btn">Open app file</button><button class="sec">Check this computer</button><button class="sec">…</button></div>
+<div class="info"><b>Sample data.</b> Nothing is connected.</div>
+<p class="mut">Open an app file. Amulator checks it and reports plainly what passed or failed.</p>
+<div class="card"><table><tr><th>Mode</th><th>State</th><th>Limit</th></tr>
+<tr><td><b>Preview</b></td><td class="ok">✓ Ready</td><td>Fast preview — not real Android.</td></tr>
+<tr><td><b>Full Android</b></td><td>△ Cannot run here</td><td>Virtualization is not turned on.</td></tr>
+<tr><td><b>My phone</b></td><td>○ Not connected</td><td>Connect by USB for a real phone.</td></tr></table></div>
+<h3>Recent</h3><p class="mut">BASE.apk — 1 failed (sample) · TinyB demo — all passed (sample)</p></main></div>
+<div class="status"><span>Preview · Ready · Sample</span><span>Developer details&nbsp; ⌃</span></div></div>
+
+<div class="win"><div class="title"><span class="mark">A</span><b>Amulator</b><span class="badge">SAMPLE</span><span class="search">Search</span><span class="cap"><span>—</span><span>□</span><span class="x">✕</span></span></div>
+<div class="shell"><nav class="nav"><a>⌂&nbsp; Home</a><a class="on">▶&nbsp; Running</a><a>✓&nbsp; Results</a><a>▣&nbsp; Devices</a><span class="sp"></span><a>⚙&nbsp; Settings</a></nav>
+<main><div class="cmd"><h1>Running — recording a transaction</h1><span style="flex:1"></span><button class="sec">Pause</button><button class="sec">Stop</button></div>
+<div class="grid"><div class="phone"><small class="mut">Preview — not real Android (sample)</small><h2>৳85,231</h2><p class="mut">Liquid balances</p><p>Cash <b>৳8,450</b></p><p>bKash <b>৳14,281</b></p><p lang="bn">বাজারে ৫০০ টাকা খরচ</p></div>
+<div><p><b>Step 3 of 5:</b> Saving the expense…</p><div class="bar"><i></i></div><p class="ok">✓ Opened app</p><p class="ok">✓ Typed the expense</p><p>… Saving</p><p class="mut">Your agent is using the app like a person would.</p></div></div></main></div>
+<div class="status"><span>Preview · Step 3 of 5 · Sample</span><span>Developer details&nbsp; ⌃</span></div></div>
+
+<div class="win"><div class="title"><span class="mark">A</span><b>Amulator</b><span class="badge">SAMPLE</span><span class="search">Search</span><span class="cap"><span>—</span><span>□</span><span class="x">✕</span></span></div>
+<div class="shell"><nav class="nav"><a>⌂&nbsp; Home</a><a>▶&nbsp; Running</a><a class="on">✓&nbsp; Results</a><a>▣&nbsp; Devices</a><span class="sp"></span><a>⚙&nbsp; Settings</a></nav>
+<main><div class="cmd"><h1 class="err">✕ 1 test failed</h1><span style="flex:1"></span><button class="btn">Run failed tests again</button><button class="sec">…</button></div>
+<p class="mut">14 passed · 1 failed · 2 not run (sample)</p>
+<div class="fail"><h3 class="err">✕ Expense saves with correct amount</h3><p>Expected balance <b>৳84,731</b>. Got <b>৳85,231</b> — the expense did not save.</p><p class="mut">Failure screenshot (sample): Save button not reached.</p></div>
+<details><summary>✓ 14 passed</summary><p>✓ App opens<br>✓ Bangla text shows correctly<br>✓ Balance adds up<br>✓ …and 11 more (sample)</p></details>
+<details><summary>△ 2 not run</summary><p>△ Camera scan — no camera in Preview<br>△ Fingerprint unlock — needs a real phone</p></details></main></div>
+<div class="status"><span>Preview · 1 failed · Sample</span><span>Developer details · 1 error&nbsp; ⌃</span></div></div>
+</body></html>

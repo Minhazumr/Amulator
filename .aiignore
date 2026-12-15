@@ -1,0 +1,49 @@
+# Paths AI agents should not load into context by default.
+# Read a listed path only when the task explicitly needs it.
+
+# Heavy / binary artifacts (never source)
+*.img
+*.qcow2
+*.vmdk
+*.apk
+*.aab
+*.so
+*.jar
+*.aar
+images/
+system-images/
+hypervisor/
+
+# Build output and caches
+build/
+dist/
+out/
+target/
+node_modules/
+.gradle/
+__pycache__/
+.cache/
+
+# Local runtime state, snapshots, captures
+snapshots/
+captures/
+screenshots/
+logs/
+*.log
+.session/
+
+# Secrets and credentials — never read, never quote
+.env
+.env.*
+*.pem
+*.key
+*.keystore
+*.jks
+credentials*
+*secret*
+id_rsa*
+id_ed25519*
+
+# Large generated docs / vendored trees
+vendor/
+third_party/
