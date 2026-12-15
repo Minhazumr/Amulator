@@ -23,10 +23,14 @@ _SNAPSHOT_NAME = re.compile(r"^[a-zA-Z0-9._-]{1,64}$")
 class StubRenderSession:
     """Sample-data session proving act/snapshot/reset contract semantics."""
 
-    def __init__(self, width: int = 412, height: int = 915):
+    def __init__(self, width: int = 412, height: int = 915,
+                 raw_tree: dict[str, Any] | None = None,
+                 label: str = "sample-notes"):
         self.stub = True
         self.is_sample_data = True
         self.engine = "python-contract-stub"
+        self.label = label
+        self._raw_tree = copy.deepcopy(raw_tree) if raw_tree else None
         self.rev_id = 0
         self.generation = 1  # bumped on hard reset (worker recycle analogue)
         self.env: dict[str, Any] = {"theme": "light", "locale": "en-US",
@@ -37,20 +41,50 @@ class StubRenderSession:
         self.rev_id = 1
 
     def _fresh_tree(self) -> dict[str, Any]:
-        root, _ = normalize_tree(
-            build_sample_raw_tree(width=self._width, height=self._height))
+        raw = (copy.deepcopy(self._raw_tree) if self._raw_tree is not None
+               else build_sample_raw_tree(width=self._width, height=self._height))
+        root, _ = normalize_tree(raw)
         assert root is not None
         return root
 
+    def _siblings_of(self, target: dict[str, Any]) -> list[dict[str, Any]]:
+        stack = [self.root]
+        while stack:
+            parent = stack.pop()
+            kids = parent.get("children") or []
+            if any(k is target for k in kids):
+                return kids
+            stack.extend(kids)
+        return [target]
+
     def tree(self) -> dict[str, Any]:
         return {"rev_id": self.rev_id, "mode": "render", "stub": True,
-                "is_sample_data": True, "root": copy.deepcopy(self.root)}
+                "is_sample_data": True, "label": self.label,
+                "root": copy.deepcopy(self.root)}
 
-    def act(self, action: str, selector: dict[str, Any],
+    def act(self, action: str, selector: dict[str, Any] | None = None,
             text: str | None = None) -> dict[str, Any]:
-        """Resolve selector, validate actionability, mutate sample state."""
+        """Resolve selector, validate actionability, mutate sample state.
+
+        Selector may be omitted only for no-target actions
+        (back/home/keyevent/wait_idle), mirroring the Rust engine.
+        """
         before = copy.deepcopy(self.root)
         before_rev = self.rev_id
+        if selector is None:
+            if action not in ("back", "home", "keyevent", "wait_idle"):
+                raise SelectorError(
+                    "INVALID_ARGUMENT", f"act {action} requires `selector`.",
+                    "Pass a semantic selector (preferred) or coords.")
+            self.rev_id += 1
+            return {
+                "ok": True, "stub": True, "is_sample_data": True,
+                "action": action, "target_ref": None,
+                "target_test_tag": None, "target_bounds": None,
+                "redacted_echo": False,
+                "before_rev_id": before_rev, "after_rev_id": self.rev_id,
+                "diff": diff_trees(before, self.root),
+            }
         node = resolve(self.root, selector)
         require_actionable(node, action)
         redacted_echo = False
@@ -65,19 +99,27 @@ class StubRenderSession:
             node.setdefault("state", {})["focused"] = True
         elif action in ("tap", "long_press", "double_tap"):
             node.setdefault("state", {})["focused"] = True
+            if node.get("role") == "tab":
+                # Selecting a tab deselects sibling tabs (fixture contract;
+                # real worker gets this from Compose semantics state).
+                for sib in self._siblings_of(node):
+                    if sib.get("role") == "tab":
+                        sib.setdefault("state", {})["selected"] = sib is node
             if node.get("role") in ("checkbox", "switch", "toggle"):
                 state = node["state"]
                 state["checked"] = not state.get("checked", False)
-        elif action in ("scroll", "swipe", "back", "wait_idle"):
+        elif action in ("scroll", "swipe", "back", "home", "keyevent",
+                        "wait_idle"):
             pass  # sample tree has no scroll offset / nav stack to mutate
         else:
             raise SelectorError("INVALID_ARGUMENT", f"Unknown action {action!r}.",
                                 "Use tap|long_press|double_tap|type|clear|"
-                                "scroll|swipe|back|wait_idle.")
+                                "scroll|swipe|back|home|keyevent|wait_idle.")
         self.rev_id += 1
         return {
             "ok": True, "stub": True, "is_sample_data": True,
             "action": action, "target_ref": node["ref"],
+            "target_test_tag": node.get("test_tag"),
             "target_bounds": copy.deepcopy(node["bounds"]),
             "redacted_echo": redacted_echo,
             "before_rev_id": before_rev, "after_rev_id": self.rev_id,

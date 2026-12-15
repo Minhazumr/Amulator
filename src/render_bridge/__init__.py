@@ -5,6 +5,7 @@ not a live Robolectric JVM or Android runtime. Per ADR-001 these modules are
 the reference contract to port into the Rust core / JVM sidecar.
 """
 
+from .fixture import fixture_session, load_fixture_doc
 from .intake import classify_archive, classify_path
 from .protocol import FrameDecoder, FrameError, encode_frame, make_request
 from .screenshot import render_stub_png
@@ -23,7 +24,9 @@ __all__ = [
     "classify_path",
     "diff_trees",
     "encode_frame",
+    "fixture_session",
     "find_all",
+    "load_fixture_doc",
     "make_request",
     "normalize_tree",
     "render_phase0_spike",

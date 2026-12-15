@@ -57,7 +57,8 @@ def unimplemented_tool_error(
         mode=mode,
         capability_gap="stub_unimplemented",
         message=f"Tool '{tool_name}' is not implemented yet in the MCP stdio stub.",
-        hint="This server is a v0.1 contract stub; only initialize and tools/list are implemented.",
+        hint="Implemented against the sample/fixture stub session: install, "
+             "launch, tree, act, screenshot, snapshot, reset.",
         capability_report=capability_report,
         details={"stub": True, "tool": tool_name},
     )

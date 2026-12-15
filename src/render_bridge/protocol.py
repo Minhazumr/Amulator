@@ -16,7 +16,9 @@ MAX_FRAME_BYTES = 16 * 1024 * 1024
 _HEADER = struct.Struct(">I")
 
 WORKER_METHODS = (
-    "handshake", "load_bundle", "list_screens", "render_screen", "act",
+    # load_fixture: transcribed-tree fixture lane (no Android executed);
+    # load_bundle is the real render-bundle path (M1-M3, not implemented).
+    "handshake", "load_fixture", "load_bundle", "list_screens", "render_screen", "act",
     "screenshot", "set_env", "snapshot", "reset", "assert", "logs",
     "shutdown",
 )

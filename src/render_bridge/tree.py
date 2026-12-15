@@ -56,7 +56,7 @@ def _has_zero_area(bounds: dict[str, int]) -> bool:
 def _is_decorative_container(node: dict[str, Any]) -> bool:
     if node["role"] != "container":
         return False
-    if any(node.get(k) for k in ("resource_id", "text", "content_desc", "hint")):
+    if any(node.get(k) for k in ("resource_id", "test_tag", "text", "content_desc", "hint")):
         return False
     state = node["state"]
     return not any(state[k] for k in _INTERACTIVE_STATE_KEYS)
@@ -104,6 +104,7 @@ def _normalize_node(
         "ref": raw.get("ref") or stable_ref(role, resource_id, test_tag, sibling_index, node_path),
         "role": role,
         "resource_id": resource_id,
+        "test_tag": test_tag,
         "text": text,
         "content_desc": content_desc,
         "hint": hint,

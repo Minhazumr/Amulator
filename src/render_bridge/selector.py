@@ -44,12 +44,48 @@ def flatten(root: Node) -> list[Node]:
     return out
 
 
+_MATCH_MODES = ("exact", "contains", "regex")
+
+
+def _validate_text_selector(sel: dict[str, Any]) -> None:
+    """Fail fast (structured) on a bad match mode / invalid regex.
+
+    AM-03: an invalid pattern (e.g. "[") used to crash resolve() with a
+    raw re.error, and an unknown mode silently fell back to exact. Both
+    are caller errors -> INVALID_ARGUMENT, checked before scanning so a
+    tree with no text nodes cannot mask them as ELEMENT_NOT_FOUND.
+    """
+    for field, mode_field in (("text", "text_match"),
+                              ("content_desc", "content_desc_match")):
+        if field not in sel:
+            continue
+        wanted, mode = sel[field], sel.get(mode_field, "exact")
+        if not isinstance(wanted, str):
+            raise SelectorError(
+                "INVALID_ARGUMENT", f"Selector `{field}` must be a string.",
+                f"Pass a string for `{field}` (see Selector schema).")
+        if mode not in _MATCH_MODES:
+            raise SelectorError(
+                "INVALID_ARGUMENT", f"Unknown {mode_field} {mode!r}.",
+                "Use exact|contains|regex.")
+        if mode == "regex":
+            try:
+                re.compile(wanted)
+            except re.error as exc:
+                raise SelectorError(
+                    "INVALID_ARGUMENT",
+                    f"Invalid regex in selector `{field}`: {exc}.",
+                    "Fix the pattern, or use exact|contains matching.",
+                ) from exc
+
+
 def _text_match(value: str | None, wanted: str, mode: str) -> bool:
     if value is None:
         return False
     if mode == "contains":
         return wanted in value
     if mode == "regex":
+        # Pattern pre-validated by _validate_text_selector in find_all.
         return re.search(wanted, value) is not None
     return value == wanted
 
@@ -62,6 +98,8 @@ def _matches(node: Node, sel: dict[str, Any]) -> bool:
         # Accept short ("login_btn") and full ("pkg:id/login_btn") forms.
         if rid != sel["resource_id"] and rid.rsplit("/", 1)[-1] != sel["resource_id"]:
             return False
+    if "test_tag" in sel and node.get("test_tag") != sel["test_tag"]:
+        return False
     if "text" in sel and not _text_match(
         node.get("text"), sel["text"], sel.get("text_match", "exact")
     ):
@@ -85,9 +123,10 @@ def _matches(node: Node, sel: dict[str, Any]) -> bool:
 
 def find_all(root: Node, selector: dict[str, Any]) -> list[Node]:
     """All nodes matching `selector` (honoring nested `within`)."""
-    if not selector:
+    if not isinstance(selector, dict) or not selector:
         raise SelectorError("INVALID_ARGUMENT", "Empty selector.",
                             "Provide at least one selector field.")
+    _validate_text_selector(selector)
     scope = root
     if "within" in selector:
         scope = resolve(root, selector["within"])
@@ -99,6 +138,12 @@ def find_all(root: Node, selector: dict[str, Any]) -> list[Node]:
 
 def resolve(root: Node, selector: dict[str, Any]) -> Node:
     """Resolve to exactly one node or raise a structured SelectorError."""
+    index = selector.get("index") if isinstance(selector, dict) else None
+    if index is not None and (not isinstance(index, int)
+                              or isinstance(index, bool)):
+        raise SelectorError(
+            "INVALID_ARGUMENT", "Selector `index` must be an integer.",
+            "Pass a 0-based integer index, or narrow the selector.")
     matches = find_all(root, selector)
     if not matches:
         raise SelectorError(
@@ -106,7 +151,6 @@ def resolve(root: Node, selector: dict[str, Any]) -> Node:
             "Re-read the tree (refs may be stale after an action) and retry.",
             match_count=0,
         )
-    index = selector.get("index")
     if index is not None:
         if not 0 <= index < len(matches):
             raise SelectorError(
@@ -138,6 +182,10 @@ def require_actionable(node: Node, action: str) -> None:
         problem = "node is not visible / has zero area"
     elif action in ("tap", "long_press", "double_tap") and not state.get("enabled", True):
         problem = "node is disabled"
+    elif action in ("tap", "long_press", "double_tap") and not state.get("clickable", False):
+        # AM-03: spec 5.4 ELEMENT_NOT_ACTIONABLE covers not-clickable;
+        # enabled alone let taps land on plain text/container nodes.
+        problem = "node is not clickable"
     elif action in ("type", "clear") and not state.get("editable", False):
         problem = "node is not editable"
     elif action in ("scroll", "swipe") and not state.get("scrollable", False):
@@ -150,8 +198,8 @@ def require_actionable(node: Node, action: str) -> None:
         )
 
 
-_DIFF_FIELDS = ("role", "resource_id", "text", "content_desc", "hint",
-                "class_name", "bounds", "state")
+_DIFF_FIELDS = ("role", "resource_id", "test_tag", "text", "content_desc",
+                "hint", "class_name", "bounds", "state")
 
 
 def _index_by_ref(root: Node) -> dict[str, tuple[str | None, Node]]:

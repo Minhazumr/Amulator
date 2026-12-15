@@ -9,6 +9,7 @@ from typing import Any, Callable, TextIO
 from capability_probe import probe_capabilities
 
 from .errors import invalid_argument_error, unimplemented_tool_error
+from .session_tools import IMPLEMENTED_TOOLS, StubSessionRegistry
 from .tools import TOOL_NAMES, list_mcp_tools
 
 
@@ -28,7 +29,12 @@ def _jsonrpc_error(req_id: Any, code: int, message: str, data: Any = None) -> di
 
 
 class McpStdioServer:
-    """Minimal MCP stdio stub: initialize, tools/list (11 tools), structured errors."""
+    """MCP stdio stub: initialize, tools/list (11 tools), structured errors.
+
+    AM-02: install/launch/tree/act/screenshot/snapshot/reset dispatch to
+    StubRenderSession (sample/fixture data, labelled stub); logs/network/
+    env/assert stay structured-unimplemented. No Android executes.
+    """
 
     def __init__(
         self,
@@ -39,6 +45,7 @@ class McpStdioServer:
         self._err = err_stream or sys.stderr
         self._tools = list_mcp_tools()
         self._last_report: dict[str, Any] | None = None
+        self._sessions = StubSessionRegistry()
 
     def _get_capability_report(self) -> dict[str, Any]:
         if self._last_report is None:
@@ -78,6 +85,8 @@ class McpStdioServer:
                     "_meta": {
                         "capability_report": report,
                         "stub": True,
+                        "is_sample_data": True,
+                        "implemented_tools": list(IMPLEMENTED_TOOLS),
                     },
                 },
             )
@@ -102,6 +111,7 @@ class McpStdioServer:
         report = self._get_capability_report()
         mode = report.get("selected_mode", "none")
 
+        is_error = True
         if not isinstance(tool_name, str) or tool_name not in TOOL_NAMES:
             envelope = invalid_argument_error(
                 message=f"Unknown tool '{tool_name}'.",
@@ -114,6 +124,9 @@ class McpStdioServer:
                 hint="Pass an object in params.arguments.",
                 mode=mode,
             )
+        elif tool_name in IMPLEMENTED_TOOLS:
+            is_error, envelope = self._sessions.call(
+                tool_name, arguments, report)
         else:
             envelope = unimplemented_tool_error(
                 tool_name=tool_name,
@@ -124,7 +137,7 @@ class McpStdioServer:
         return _jsonrpc_result(
             req_id,
             {
-                "isError": True,
+                "isError": is_error,
                 "content": [{"type": "text", "text": json.dumps(envelope)}],
                 "structuredContent": envelope,
             },
