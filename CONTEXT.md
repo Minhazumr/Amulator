@@ -4,15 +4,31 @@ Read this first. It is the index; details live in the linked files.
 
 ## Status in one line
 
-Prototype scaffold + Python stdlib v0.1 stubs: capability probe CLI,
-render-bridge Phase 0 sample stub, and MCP stdio stub (`initialize` +
-11-tool `tools/list` + structured unimplemented errors). No live
+Prototype scaffold + Python stdlib v0.1 stubs + Rust render-mode MVP
+(2026-12-15, `docs/RENDER-MVP.md`): MCP `install/launch/tree/act/
+screenshot/logs/assert` usable against a declarative fixture
+(`fixtures/render-app/`, also `fixtures/base/` transcribed tree) with
+token diffs — sample fixture engine, NOT real Android/Robolectric;
+`network/env/snapshot/reset` still structured-unimplemented. No live
 emulator, Robolectric JVM worker, or ADB driver is implemented yet.
 Never describe planned or stubbed capability as working.
 Stack decided 2026-12-14 (ADR-001, spike-gated): Tauri 2 shell +
 TypeScript/HTML/CSS Fluent UI + shared Rust core (headless MCP binary
-separate from GUI); JVM/QEMU/ADB as supervised sidecars only. Spike
-gates G1–G5 not yet run; no Rust/Tauri code exists yet.
+separate from GUI); JVM/QEMU/ADB as supervised sidecars only.
+Rust spike 2026-12-14 (`docs/TAURI-SPIKE.md`): Cargo workspace
+`crates/core|mcp|cli` built+tested on Linux (headless `amulator-mcp`
+643,664 B, idle RSS 10.5 MiB, G3 evidence Linux-only); Tauri shell
+`crates/shell` NOT compiled on this VM (no WebKitGTK dev libs).
+Sprint 2026-12-15: Fluent GUI wired to core state — shell `app_state`
+command (`crates/core/src/state.rs`: capability + MCP stub state +
+empty results + null session) rendered by `app/core-state.js`/
+`main.js` on Home/Devices/Results + collapsed developer details;
+browser fallback stays labelled SAMPLE, session/settings stay sample
+(no driver). Win/mac/Linux unsigned CI canonicalised in
+`.github/workflows/build.yml` (`packaging.yml` = manual caller) with
+`scripts/size_ram_gate.py` G1 gate (≤35 MiB download, ≤90 MiB
+unpacked, ≤120 MiB idle RAM; Windows RAM not measured yet).
+CI has NOT run (no push); gates G1/G2/G4/G5 not passed.
 
 ## Map
 
@@ -26,6 +42,8 @@ gates G1–G5 not yet run; no Rust/Tauri code exists yet.
 | `docs/adr/ADR-001-cross-platform-stack.md` | Stack decision: Tauri 2 + Rust core + sidecar drivers; rejected Electron/Flutter/Avalonia/MAUI/Compose/Qt/native shells; spike gates G1–G5 |
 | `DESIGN-SYSTEM.md` | Design system v3: Windows 11 Fluent lite corporate (owner-approved hi-fi), macOS variant same layout; supersedes Material You default |
 | `ui/hifi.html` + `ui/hifi-win-*.png` / `ui/hifi-mac-*.png` | Approved hi-fi: Fluent (Windows) and macOS variant, Home/Session/Results; static, sample data |
+| `app/` | Fluent frontend (Tauri `frontendDist`): Home/Running/Results/Devices/Settings; in Tauri renders core `app_state` (Home/Devices/Results/dev-details), browser fallback SAMPLE-labelled; developer/MCP details collapsed, never auto-expanded; mac token variant, no fake window controls |
+| `docs/PACKAGING.md` + `.github/workflows/build.yml` (`packaging.yml` caller) | Unsigned dev CI: Win NSIS/MSI, mac app/DMG, Linux deb/rpm + headless MCP, checksums, size/RAM gate; signing path + G5 checklist; CI untested until first push/run |
 | `ui/index.html` | Earlier recommended shell (Material You + dark developer toggle); superseded by Fluent hi-fi, kept as reference |
 | `ui/01-windows-fluent.html` | Explored direction: Windows Fluent (became the approved primary) |
 | `ui/02-material-you.html` | Explored direction: Material You (superseded as default shell) |
@@ -33,7 +51,15 @@ gates G1–G5 not yet run; no Rust/Tauri code exists yet.
 | `ui/CRITIQUE.md` | UI comparison and recommendation |
 | `src/capability_probe/` | Python stdlib host/target probe CLI (`kvm`, `adb`, `java`, OS, RAM -> `CapabilityReport` JSON) |
 | `src/render_bridge/` | Python stdlib Phase 0 + contract stub (sample tree, redaction/pruning, 1:1 PNG, APK/AAB intake classification, selector/diff, RPC framing, act/snapshot/reset semantics; no JVM/Android) |
-| `src/mcp_server/` | Python stdlib MCP stdio stub (`initialize`, 11-tool `tools/list`, structured errors) |
+| `src/mcp_server/` | Python stdlib MCP stdio stub (`initialize`, 11-tool `tools/list`, structured errors); AM-02: `install/launch/tree/act/screenshot/snapshot/reset` dispatch to `StubRenderSession` sample/fixture (`session_tools.py`, bare APK rejected), `logs/network/env/assert` structured-unimplemented |
+| `crates/core/src/render/` + `fixtures/render-app/` + `docs/RENDER-MVP.md` | Render fixture engine: 7 MCP tools vs declarative fixture (diff/redact/PNG/logs/assert), honest not-Android labelling, measured token diff |
+| `Cargo.toml` + `crates/core|mcp|cli` | Rust workspace: core probe/tools/errors/state snapshot, MCP stdio, headless `amulator-mcp` binary (tested Linux) |
+| `scripts/size_ram_gate.py` | G1 gate: artifact download/unpacked size + idle MCP RSS vs §8 budgets; unmeasured RAM never passes silently |
+| `crates/shell/` | Tauri 2 Fluent shell scaffold (excluded from workspace; not compiled on spike VM) |
+| `docs/TAURI-SPIKE.md` | Spike report: feasibility, measurements, exact blockers, gate status |
+| `.github/workflows/build.yml` | Untested unsigned Win/mac/Linux artifact builds (manual/tag) |
+| `worker/jvm-proof/` | Pure-Java JVM worker proof (2026-12-15): real process + `protocol.py` framing, handshake/shutdown, fixture lane (`load_fixture`/`render_screen`/`act` selector-resolve, `executed:false`), `robolectric_available:false`; toolchain record (Temurin JDK 17.0.21.1+2 + Android SDK in `~/workspace/toolchains/`), blockers + unblock paths in `ROBOLECTRIC-ATTEMPT.md` |
+| `fixtures/base/` | BASE dashboard tree fixture transcribed from v017 Roborazzi screenshot (45 nodes, PNG + provenance/hashes; sample data, not captured semantics); `render_bridge.fixture_session()` selector-act over it, `test_tag` in canonical tree/selector |
 | `tests/` | `unittest` suite for `capability_probe`, `render_bridge`, `mcp_server` contract (schema vs `tools/list`, error shapes, idempotency/audit fields), and token benchmark invariants |
 | `benchmarks/token_benchmark.py` | Stdlib token benchmark: Amulator compact/diffed tree vs representative (not live-captured) Appium XML / Maestro JSON hierarchy formats on fixture screens |
 | `docs/TOKEN-BENCHMARK.md` | Token benchmark method, 2026-12-14 results, caveats; diff is the win, full tree only modestly smaller than verbose formats |

@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/mcp", "crates/cli"]
+# Tauri shell is excluded: it needs per-OS system webview dev libs
+# (Linux: WebKitGTK/GTK3/soup3) absent on the spike VM. Build it via
+# crates/shell directly or .github/workflows/build.yml. See docs/TAURI-SPIKE.md.
+exclude = ["crates/shell"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+serde_json = "1"
+amulator-core = { path = "crates/core" }
+amulator-mcp = { path = "crates/mcp" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
