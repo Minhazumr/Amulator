@@ -1,0 +1,9 @@
+[package]
+name = "amulator-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Amulator shared core: capability probe, tool registry, structured errors. No GUI/webview dependency."
+
+[dependencies]
+serde_json.workspace = true

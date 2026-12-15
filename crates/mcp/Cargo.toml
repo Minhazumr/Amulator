@@ -1,0 +1,10 @@
+[package]
+name = "amulator-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Amulator MCP stdio server (headless; stdout = protocol only)."
+
+[dependencies]
+serde_json.workspace = true
+amulator-core.workspace = true

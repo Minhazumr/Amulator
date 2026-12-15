@@ -1,0 +1,23 @@
+[package]
+name = "amulator-shell"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Tauri 2 GUI shell (spike). Excluded from workspace: needs per-OS webview dev libs."
+
+# Standalone workspace so `cargo test` at repo root never needs WebKitGTK.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde_json = "1"
+amulator-core = { path = "../core" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

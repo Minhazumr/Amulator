@@ -1,0 +1,15 @@
+[package]
+name = "amulator-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Headless amulator-mcp binary; links no webview."
+
+[[bin]]
+name = "amulator-mcp"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+amulator-core.workspace = true
+amulator-mcp.workspace = true
