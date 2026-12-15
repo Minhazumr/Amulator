@@ -1,0 +1,78 @@
+/* Fluent tokens: DESIGN-SYSTEM.md v3 (owner-approved). Native window
+   decorations come from the OS (Tauri decorations:true); no fake
+   caption buttons in content. macOS variant: same layout, system font
+   stack resolves to SF on macOS, Segoe UI Variable on Windows. */
+:root {
+  --accent: #0067c0; --accent-hover: #005a9e; --text: #1b1b1b;
+  --secondary: #605e5c; --bg: #f3f3f3; --layer: #ffffff;
+  --layer-alt: #fafafa; --stroke: #e0e0e0; --selected: #e5f1fb;
+  --success: #107c10; --error: #c42b1c; --warning: #7a5200;
+  --radius-control: 4px; --radius-card: 8px;
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system,
+    "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--text); background: var(--bg);
+  font-size: 14px; line-height: 1.45; display: flex;
+  flex-direction: column; min-height: 100vh; }
+.shell { display: flex; flex: 1; min-height: 0; }
+.sidebar { width: 240px; flex: none; padding: 16px 12px;
+  background: color-mix(in srgb, var(--bg) 88%, var(--selected));
+  border-right: 1px solid var(--stroke); display: flex;
+  flex-direction: column; }
+.brand { font-weight: 600; font-size: 16px; padding: 4px 8px 16px;
+  display: flex; align-items: center; gap: 8px; }
+.mark { background: var(--accent); color: #fff; width: 24px; height: 24px;
+  border-radius: var(--radius-control); display: grid; place-items: center;
+  font-size: 14px; }
+.badge { font-size: 11px; font-weight: 600; color: var(--warning);
+  border: 1px solid var(--warning); border-radius: var(--radius-control);
+  padding: 1px 5px; }
+.sidebar ul { list-style: none; margin: 0; padding: 0; }
+.sidebar .pinned { margin-top: auto; }
+.sidebar a { display: block; min-height: 40px; padding: 9px 12px;
+  color: var(--text); text-decoration: none;
+  border-radius: var(--radius-control); border-left: 3px solid transparent; }
+.sidebar a:hover { background: var(--layer-alt); }
+.sidebar a.selected { background: var(--selected);
+  border-left-color: var(--accent); font-weight: 600; }
+.content { flex: 1; padding: 24px; overflow: auto; min-width: 0; }
+.commandbar { display: flex; align-items: center; gap: 16px;
+  justify-content: space-between; margin-bottom: 16px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+button { min-height: 40px; padding: 6px 16px; font: inherit;
+  background: var(--layer); color: var(--text);
+  border: 1px solid var(--stroke); border-radius: var(--radius-control);
+  cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent);
+  color: #fff; }
+button.primary:hover { background: var(--accent-hover); }
+button:disabled { color: var(--secondary); cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.infobar { background: var(--selected); border: 1px solid var(--stroke);
+  border-radius: var(--radius-card); padding: 12px 16px; margin-bottom: 16px; }
+.card { background: var(--layer); border: 1px solid var(--stroke);
+  border-radius: var(--radius-card); padding: 16px; margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
+.modes { list-style: none; margin: 12px 0 0; padding: 0; }
+.modes li { min-height: 40px; padding: 9px 0;
+  border-top: 1px solid var(--stroke); }
+.modes .ok { color: var(--success); font-weight: 600; }
+.modes .no { color: var(--error); font-weight: 600; }
+.modes .hint { color: var(--secondary); display: block; }
+.statusbar { min-height: 28px; display: flex; align-items: center;
+  gap: 16px; padding: 4px 16px; background: var(--layer-alt);
+  border-top: 1px solid var(--stroke); font-size: 12px;
+  color: var(--secondary); position: relative; }
+.spacer { flex: 1; }
+.dev summary { cursor: pointer; min-height: 24px; }
+.dev pre { position: absolute; right: 16px; bottom: 36px; max-width: 70vw;
+  max-height: 50vh; overflow: auto; background: var(--layer);
+  color: var(--text); border: 1px solid var(--stroke);
+  border-radius: var(--radius-card); padding: 12px; font-size: 12px; }
+@media (max-width: 720px) { /* 200% scaling reflow */
+  .sidebar { width: 64px; }
+  .sidebar a, .brand { font-size: 0; }
+  .badge { display: none; }
+}
