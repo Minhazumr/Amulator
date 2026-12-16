@@ -1,82 +1,62 @@
 # Amulator
 
-> **Status: honest prototype.** Fixture-backed MCP/render bridge and
-> Rust core exist and are tested; no real Android driver or installable
-> package yet. Nothing here should be presented as a shipped product.
+**A lightweight Android emulator agents can actually read — and humans can actually use.**
 
-Android testing built for agents first — that is the goal, not a claim
-about current capability.
+[![Status](https://img.shields.io/badge/status-honest%20prototype-yellow.svg)](#status--honest-limits) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Agent surface](https://img.shields.io/badge/agent%20surface-MCP%20stdio-purple.svg)](#for-agents) [![Shell](https://img.shields.io/badge/shell-Fluent%20%C2%B7%20macOS%20native-teal.svg)](#for-humans) [![Tests](https://img.shields.io/badge/tests-82%20Python%20%C2%B7%2015%20Rust-green.svg)](#evidence)
 
-## The idea
+Built for **both agents and humans**, with the agent as the biggest user in mind. Agents get a compact semantic UI tree with diffs instead of screenshots and pixel coordinates. Humans get a clutter-free, lightweight shell that feels native to their OS — plain pass/fail first, developer detail collapsed until asked.
 
-Most Android testing tools were built for humans watching a screen.
-An AI agent driving them pays for that: video frames, screenshots on
-every step, brittle pixel coordinates.
+![Approved hi-fi mockup of the Amulator home screen, sample data, nothing connected](ui/hifi-home.svg)
 
-Amulator is designed the other way around:
+*Approved hi-fi mockup (Windows Fluent; macOS variant in [`ui/`](ui/)). Sample data — not a running app.*
 
-- **Semantic UI tree first.** The agent reads a compact tree of roles,
-  labels, and state — and diffs between steps — instead of images.
-- **Screenshot on demand.** Pixels only when the agent asks, or an
-  assertion fails.
-- **Act by meaning.** Tap / type / swipe target semantic selectors
-  (`id`, `text`, `content_desc`, `role`), not raw coordinates.
-- **Honest capability report.** Every session starts by probing what
-  the host can actually do, and unsupported actions fail with
-  structured errors instead of silently degrading.
+| For agents | For humans | Honest limits |
+|---|---|---|
+| Semantic tree + step diffs | Calm, native-feeling shell | Preview ≠ real Android |
+| Act by meaning, not coordinates | Plain pass/fail, no clutter | Full Android needs virtualization |
+| Screenshot only on demand | Developer detail collapsed | Phone mode: no VM snapshots |
 
-## Planned modes (design, not implemented)
+## Status — honest limits
 
-| Mode | Planned backing | Honest limit |
-| --- | --- | --- |
-| `render` | Robolectric on the host JVM | Not real Android: no native `.so`, no real WebView/Binder |
-| `emulator` | Reused AOSP image under QEMU/crosvm | Needs hardware virtualization (KVM/WHPX/HVF) |
-| `device` | Real phone over ADB | No VM snapshots; reset = app-data clear only |
+**Prototype, not a shipped product.** Today: a fixture-backed MCP/render bridge and Rust core, tested; a Linux headless MCP binary; unsigned dev-build CI for Windows/macOS/Linux. **No real Android driver yet** — real rendering (Robolectric/JVM) is spiked and blocked on host RAM/egress, recorded in [`docs/RENDER-SPIKE.md`](docs/RENDER-SPIKE.md). Nothing here is presented as working beyond what the tests below prove.
 
-Full detail, including limits we will not hide, is in
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
-[`CONCEPT.md`](CONCEPT.md).
+## For agents
 
-## What is actually in this repo today
+One MCP (stdio) surface, 11 tools, same API across modes:
 
-- [`CONCEPT.md`](CONCEPT.md) — one-page concept and team notes.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — v0.1 architecture
-  specification: modes, agent API/MCP surface, capability probing,
-  security model, packaging and size budgets, honest limits.
-- [`ui/`](ui/) — static, tokenized HTML mockups (real text, no AI
-  renders): `01-windows-fluent.html`, `02-material-you.html`,
-  `03-dark-developer.html`, plus [`ui/CRITIQUE.md`](ui/CRITIQUE.md).
-  [`ui/index.html`](ui/index.html) combines the recommended direction:
-  a Material You shell with a toggleable dark developer panel.
-  All data in the mockups is sample data; no button talks to a device.
-- [`src/`](src/), [`crates/`](crates/), [`app/`](app/), [`fixtures/`](fixtures/) —
-  Python MCP/render bridge (7/11 tools fixture-wired), Rust workspace,
-  Fluent GUI, BASE fixture, and tests. Logs/network/env/assert remain
-  structured-unimplemented; render is fixture-backed, not real Android.
+`install` · `launch` · `tree` · `act` · `screenshot` · `logs` · `network` · `env` · `snapshot` · `reset` · `assert`
 
-## Agent surface
+- **Tree first, diffs always.** Roles, labels and state in a compact tree; each step returns what changed. Measured on the fixture: a tap diff is ~68% smaller than the full tree ([`docs/RENDER-MVP.md`](docs/RENDER-MVP.md)).
+- **Act by meaning.** Tap/type/swipe target semantic selectors (`id`, `text`, `content_desc`, `role`), never raw coordinates.
+- **Capability honesty.** Every session probes the host first; unsupported actions fail with structured errors instead of silently degrading. Password fields are redacted in trees and logs.
+- Contract: [`spec/MCP-API.md`](spec/MCP-API.md) + [`spec/tools.schema.json`](spec/tools.schema.json).
 
-`capabilities`, `start_session`, `install_apk`, `launch`,
-`get_ui_tree` (full/diff), `act`, `screenshot`, `logs`,
-`network_mock`, `set_env` (time/location/locale), `snapshot`,
-`reset`, `assert` — over MCP (stdio). Install/launch/tree/act/
-screenshot/snapshot/reset are fixture-wired; the rest return structured
-unimplemented errors. See the architecture doc for the contract.
+## For humans
+
+- **Native feeling per OS.** Windows 11 Fluent shell, macOS variant with the same layout and copy, Linux credible — one shared core, no fake window controls.
+- **Clutter-free.** Home / Running / Results / Devices. Results say what passed, what failed, and why, in plain words.
+- **Developer detail on request.** MCP, tree and log detail lives collapsed in the status bar; it never takes over the screen, including on failure.
+- Design: [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md), mockups in [`ui/`](ui/) (sample data, labelled).
+
+## Modes
+
+| Mode | Backing | Limit, stated plainly |
+|---|---|---|
+| Preview (`render`) | Robolectric on the host JVM (spiked) | Not real Android: no native `.so`, no real WebView/Binder |
+| Full Android (`emulator`) | AOSP image under QEMU/crosvm | Needs hardware virtualization (KVM/WHPX/HVF) |
+| My phone (`device`) | Real phone over ADB | No VM snapshots; reset = app-data clear |
+
+## Evidence
+
+- Python suite **82 tests**, Rust workspace **15 tests**, Node core-state **5 tests** — all passing locally.
+- Headless `amulator-mcp` binary built and smoke-tested on Linux against a sample fixture (install/launch/tree/act/screenshot/assert).
+- Unsigned Windows/macOS/Linux dev builds in CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)) with a size/RAM gate (≤35 MiB download, ≤90 MiB unpacked, ≤120 MiB idle RAM).
+- Architecture, limits and spike evidence: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`CONTEXT.md`](CONTEXT.md), [`CONCEPT.md`](CONCEPT.md).
 
 ## Direction
 
-- Open source core, donations welcome; a paid cloud runner is a
-  possible later tier reusing the same protocol. Neither exists yet.
-- Small by design: thin core, heavy runtimes (system images,
-  hypervisors) fetched only when a mode needs them.
-- Humans are secondary operators: a minimal Material You shell, with
-  the developer panel one toggle away.
+Open-source core; small by design — thin core, heavy runtimes fetched only when a mode needs them. A paid cloud runner reusing the same protocol is a possible later tier. Neither donations nor cloud exist yet.
 
 ## License
 
-License: Apache-2.0. See [`LICENSE`](LICENSE).
-
-## Contributing
-
-Not open for external contributions yet — this scaffold is being
-shaped internally first. When that changes, this section will say so.
+Apache-2.0. See [`LICENSE`](LICENSE). External contributions are not open yet; the scaffold is being shaped internally first.

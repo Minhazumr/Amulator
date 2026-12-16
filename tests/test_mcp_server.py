@@ -74,8 +74,9 @@ class McpServerContractTests(unittest.TestCase):
         return resp["result"]  # type: ignore[index]
 
     def test_unimplemented_tools_return_structured_errors(self) -> None:
-        # AM-02: only logs/network/env/assert stay unimplemented; the
-        # other 7 dispatch to the stub session (empty args -> validation).
+        # AG-AM-02: all 11 tools dispatch through StubSessionRegistry, so
+        # empty args fail validation with INVALID_ARGUMENT (and valid session
+        # network/env calls fail with CAPABILITY_UNSUPPORTED).
         valid_codes = set(self.spec["$defs"]["ErrorCode"]["enum"])
         valid_categories = set(self.spec["$defs"]["ErrorCategory"]["enum"])
         for idx, name in enumerate(
@@ -89,11 +90,7 @@ class McpServerContractTests(unittest.TestCase):
             self.assertIn(err["category"], valid_categories)
             self.assertRegex(err["audit_id"], r"^aud_[a-zA-Z0-9_-]{8,64}$")
             self.assertEqual(json.loads(res["content"][0]["text"]), env)
-            if name in ("logs", "network", "env", "assert"):
-                self.assertEqual(err["code"], "CAPABILITY_UNSUPPORTED")
-                self.assertEqual(err["capability_gap"], "stub_unimplemented")
-            else:
-                self.assertEqual(err["code"], "INVALID_ARGUMENT", name)
+            self.assertEqual(err["code"], "INVALID_ARGUMENT", name)
 
     def test_stub_session_flow_launch_tree_act_snapshot_reset(self) -> None:
         launch = self._call("launch", {"package_name": "sample"}, 20)
@@ -136,6 +133,21 @@ class McpServerContractTests(unittest.TestCase):
         self.assertFalse(shot["isError"], shot)
         self.assertEqual(shot["structuredContent"]["output"]
                          ["screenshot"]["format"], "png")
+
+        # Existing fixes: snapshot error categories + reset(target=session).
+        dup = self._call("snapshot", {"session_id": sid, "name": "s1"}, 28)
+        self.assertEqual(dup["structuredContent"]["error"]["code"], "SNAPSHOT_EXISTS")
+        self.assertEqual(dup["structuredContent"]["error"]["category"], "validation")
+        miss = self._call("reset", {"session_id": sid, "target": "snapshot",
+                                    "snapshot_name": "nope"}, 29)
+        self.assertEqual(miss["structuredContent"]["error"]["code"], "SNAPSHOT_NOT_FOUND")
+        self.assertEqual(miss["structuredContent"]["error"]["category"], "target")
+        closed = self._call("reset", {"session_id": sid, "target": "session"}, 30)
+        self.assertFalse(closed["isError"], closed)
+        self.assertTrue(closed["structuredContent"]["output"]["session_closed"])
+        after_close = self._call("tree", {"session_id": sid}, 31)
+        self.assertEqual(after_close["structuredContent"]["error"]["code"],
+                         "SESSION_NOT_FOUND")
 
     def test_install_rejects_bare_apk_and_unknown_session(self) -> None:
         apk = self._call("install", {"apk_path": "/tmp/app.apk"}, 30)

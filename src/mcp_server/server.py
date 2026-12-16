@@ -8,8 +8,12 @@ from typing import Any, Callable, TextIO
 
 from capability_probe import probe_capabilities
 
-from .errors import invalid_argument_error, unimplemented_tool_error
-from .session_tools import IMPLEMENTED_TOOLS, StubSessionRegistry
+from .errors import invalid_argument_error
+from .session_tools import (
+    IMPLEMENTED_TOOLS,
+    UNSUPPORTED_STUB_TOOLS,
+    StubSessionRegistry,
+)
 from .tools import TOOL_NAMES, list_mcp_tools
 
 
@@ -31,9 +35,10 @@ def _jsonrpc_error(req_id: Any, code: int, message: str, data: Any = None) -> di
 class McpStdioServer:
     """MCP stdio stub: initialize, tools/list (11 tools), structured errors.
 
-    AM-02: install/launch/tree/act/screenshot/snapshot/reset dispatch to
-    StubRenderSession (sample/fixture data, labelled stub); logs/network/
-    env/assert stay structured-unimplemented. No Android executes.
+    AG-AM-02: install/launch/tree/act/screenshot/logs/snapshot/reset/assert
+    dispatch to StubRenderSession (sample/fixture data, labelled stub);
+    network, env, and assert network_* predicates validate session/inputs
+    and return structured CAPABILITY_UNSUPPORTED. No Android executes.
     """
 
     def __init__(
@@ -87,6 +92,7 @@ class McpStdioServer:
                         "stub": True,
                         "is_sample_data": True,
                         "implemented_tools": list(IMPLEMENTED_TOOLS),
+                        "unsupported_tools": list(UNSUPPORTED_STUB_TOOLS),
                     },
                 },
             )
@@ -124,15 +130,9 @@ class McpStdioServer:
                 hint="Pass an object in params.arguments.",
                 mode=mode,
             )
-        elif tool_name in IMPLEMENTED_TOOLS:
+        else:
             is_error, envelope = self._sessions.call(
                 tool_name, arguments, report)
-        else:
-            envelope = unimplemented_tool_error(
-                tool_name=tool_name,
-                mode=mode,
-                capability_report=report,
-            )
 
         return _jsonrpc_result(
             req_id,
