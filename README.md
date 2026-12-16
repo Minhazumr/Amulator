@@ -1,8 +1,8 @@
 # Amulator
 
-**A lightweight Android emulator agents can actually read — and humans can actually use.**
+**A lightweight Android emulator for agents and humans — honest prototype in the making.**
 
-[![Status](https://img.shields.io/badge/status-honest%20prototype-yellow.svg)](#status--honest-limits) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Agent surface](https://img.shields.io/badge/agent%20surface-MCP%20stdio-purple.svg)](#for-agents) [![Shell](https://img.shields.io/badge/shell-Fluent%20%C2%B7%20macOS%20native-teal.svg)](#for-humans) [![Tests](https://img.shields.io/badge/tests-82%20Python%20%C2%B7%2015%20Rust-green.svg)](#evidence)
+[![Status](https://img.shields.io/badge/status-honest%20prototype-yellow.svg)](#status--honest-limits) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Agent surface](https://img.shields.io/badge/agent%20surface-MCP%20stdio-purple.svg)](#for-agents) [![Shell](https://img.shields.io/badge/shell%20design-Fluent%20%2B%20macOS%20variant-teal.svg)](#for-humans) [![Tests](https://img.shields.io/badge/tests-82%20Python%20%C2%B7%2015%20Rust-green.svg)](#evidence)
 
 Built for **both agents and humans**, with the agent as the biggest user in mind. Agents get a compact semantic UI tree with diffs instead of screenshots and pixel coordinates. Humans get a clutter-free, lightweight shell that feels native to their OS — plain pass/fail first, developer detail collapsed until asked.
 
@@ -18,17 +18,18 @@ Built for **both agents and humans**, with the agent as the biggest user in mind
 
 ## Status — honest limits
 
-**Prototype, not a shipped product.** Today: a fixture-backed MCP/render bridge and Rust core, tested; a Linux headless MCP binary; unsigned dev-build CI for Windows/macOS/Linux. **No real Android driver yet** — real rendering (Robolectric/JVM) is spiked and blocked on host RAM/egress, recorded in [`docs/RENDER-SPIKE.md`](docs/RENDER-SPIKE.md). Nothing here is presented as working beyond what the tests below prove.
+**Prototype, not a shipped product.** Today: a fixture-backed MCP/render bridge and Rust core, tested; a Linux headless MCP binary; unsigned Windows/macOS/Linux dev-build workflow. **No real Android driver yet** — real rendering (Robolectric/JVM) is spiked and blocked on host RAM/egress, recorded in [`docs/RENDER-SPIKE.md`](docs/RENDER-SPIKE.md). Nothing here is presented as working beyond what the tests below prove.
 
 ## For agents
 
-One MCP (stdio) surface, 11 tools, same API across modes:
+One MCP (stdio) contract, 11 tools, three planned modes — fixture-backed today, 9/11 implemented (`network`/`env` structured-unsupported):
 
 `install` · `launch` · `tree` · `act` · `screenshot` · `logs` · `network` · `env` · `snapshot` · `reset` · `assert`
 
 - **Tree first, diffs always.** Roles, labels and state in a compact tree; each step returns what changed. Measured on the fixture: a tap diff is ~68% smaller than the full tree ([`docs/RENDER-MVP.md`](docs/RENDER-MVP.md)).
-- **Act by meaning.** Tap/type/swipe target semantic selectors (`id`, `text`, `content_desc`, `role`), never raw coordinates.
+- **Act by meaning.** Tap/type/swipe target semantic selectors (`resource_id`, `text`, `content_desc`, `role`, `node_ref`), coordinates only as a documented canvas/game fallback.
 - **Capability honesty.** Every session probes the host first; unsupported actions fail with structured errors instead of silently degrading. Password fields are redacted in trees and logs.
+- Bare APK/AAB is rejected in Preview — it needs a source-built bundle or fixture; fixture screenshots are layout approximations, not app pixels.
 - Contract: [`spec/MCP-API.md`](spec/MCP-API.md) + [`spec/tools.schema.json`](spec/tools.schema.json).
 
 ## For humans
@@ -42,7 +43,7 @@ One MCP (stdio) surface, 11 tools, same API across modes:
 
 | Mode | Backing | Limit, stated plainly |
 |---|---|---|
-| Preview (`render`) | Robolectric on the host JVM (spiked) | Not real Android: no native `.so`, no real WebView/Binder |
+| Preview (`render`) | Fixture engine today; Robolectric/JVM blocked (RAM/egress) | Not real Android: no native `.so`, no real WebView/Binder |
 | Full Android (`emulator`) | AOSP image under QEMU/crosvm | Needs hardware virtualization (KVM/WHPX/HVF) |
 | My phone (`device`) | Real phone over ADB | No VM snapshots; reset = app-data clear |
 
