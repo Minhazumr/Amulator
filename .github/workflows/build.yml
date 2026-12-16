@@ -1,0 +1,126 @@
+# Canonical unsigned dev builds: Windows / macOS / Linux.
+# Artifacts only — nothing is published or released. Builds are
+# UNSIGNED until signing certs exist (owner spending decision, G5):
+# Windows SmartScreen / macOS Gatekeeper will warn. Team use only.
+# See docs/PACKAGING.md. First CI run is still the real test: this
+# workflow has not run on GitHub yet (no push authorised in sprint).
+name: build (unsigned dev)
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows-x64
+            bundles: nsis,msi
+            mcp: target/release/amulator-mcp.exe
+          - os: macos-latest
+            label: macos-arm64
+            bundles: app,dmg
+            mcp: target/release/amulator-mcp
+          - os: ubuntu-24.04
+            label: linux-x64
+            bundles: deb,rpm
+            mcp: target/release/amulator-mcp
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux Tauri system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential \
+            curl wget file libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Frontend + Python tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check app/main.js
+          node --check app/core-state.js
+          node --check app/sample-data.js
+          node --test tests/test_core_state.mjs
+          python3 -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Headless core tests + MCP binary (G3)
+        shell: bash
+        run: |
+          cargo test --workspace
+          cargo build --release -p amulator-cli
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build GUI bundles (unsigned)
+        shell: bash
+        env:
+          # Secret NAMES only; absent = explicitly unsigned dev build.
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WINDOWS_CERTIFICATE}${APPLE_CERTIFICATE}" ]; then
+            echo "::warning::UNSIGNED DEV BUILD - SmartScreen/Gatekeeper will warn. Team use only, see docs/PACKAGING.md."
+          fi
+          printf '%s\n' "UNSIGNED DEV BUILD - team use only." \
+            "Windows SmartScreen / macOS Gatekeeper will warn." \
+            "Verify SHA256SUMS.txt before installing." > UNSIGNED-DEV-BUILD.txt
+          (cd crates/shell && cargo tauri build --bundles "${{ matrix.bundles }}")
+
+      - name: Checksums
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib
+          root = pathlib.Path("crates/shell/target/release/bundle")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          assert files, "no bundle files produced"
+          lines = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(root)}"
+                   for p in files]
+          pathlib.Path("SHA256SUMS.txt").write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+
+      # G1 gate: each installer + headless binary <= 35 MiB download,
+      # frontend unpacked <= 90 MiB, idle MCP RSS <= 120 MiB.
+      # RAM is measured on Linux/macOS; on Windows it reports
+      # NOT MEASURED (never a fake pass) until a Windows sampler lands.
+      - name: Size/RAM gate (G1)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundles=(); while IFS= read -r f; do bundles+=("$f"); done < <(find crates/shell/target/release/bundle -type f)
+          test "${#bundles[@]}" -gt 0
+          extra=()
+          if [ "${{ runner.os }}" != "Windows" ]; then extra+=(--require-ram); fi
+          python3 scripts/size_ram_gate.py \
+            --ram-binary "${{ matrix.mcp }}" "${extra[@]}" \
+            "${bundles[@]}" "${{ matrix.mcp }}" app
+
+      - name: Upload unsigned dev artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: amulator-${{ matrix.label }}-unsigned-dev
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            crates/shell/target/release/bundle/**
+            ${{ matrix.mcp }}
+            SHA256SUMS.txt
+            UNSIGNED-DEV-BUILD.txt
