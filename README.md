@@ -6,7 +6,7 @@
 
 Built for **both agents and humans**, with the agent as the biggest user in mind. Agents get a compact semantic UI tree with diffs instead of screenshots and pixel coordinates. Humans get a clutter-free, lightweight shell that feels native to their OS — plain pass/fail first, developer detail collapsed until asked.
 
-![Approved hi-fi mockup of the Amulator home screen, sample data, nothing connected](ui/hifi-win-1-home.png)
+![Approved hi-fi mockup of the Amulator home screen, sample data, nothing connected](ui/hifi-home.svg)
 
 *Approved hi-fi mockup (Windows Fluent; macOS variant in [`ui/`](ui/)). Sample data — not a running app.*
 
