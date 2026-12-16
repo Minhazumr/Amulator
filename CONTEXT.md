@@ -38,7 +38,9 @@ CI has NOT run (no push); gates G1/G2/G4/G5 not passed.
 | `CONCEPT.md` | One-page concept, modes, team assignment |
 | `docs/ARCHITECTURE.md` | v0.1 spec: modes, agent API/MCP, capability probe, security, packaging, size budget, honest limits |
 | `docs/RENDER-BRIDGE.md` | `render` mode bridge spec (v0.1 planned; Phase 0 Python sample stub in `src/render_bridge/`) |
+| `docs/RENDER-SPIKE.md` | AG-AM-01 render spike decision: external Robolectric 4.16.1/RNG JVM sidecar + source render bundle, proof plan P0–P5, measured `WorkerProof` RSS/blockers, budget & next-step files |
 | `docs/RENDER-SPIKE-PLAN.md` | Real Robolectric/JVM worker spike plan: verified no-Java/no-KVM VM, intake decision table, milestones M0–M6 + acceptance, Paparazzi/Roborazzi fallback |
+| `docs/ROBOLECTRIC-OFFLINE-CACHE.md` | AG-AM-03 DevOps plan (not yet executed): `curl`-seeded offline Maven cache for Robolectric 4.16.1 + API 34 closure, deterministic artifact manifest methods, SHA-256 checks, size/RAM gates, zero spend |
 | `docs/adr/ADR-001-cross-platform-stack.md` | Stack decision: Tauri 2 + Rust core + sidecar drivers; rejected Electron/Flutter/Avalonia/MAUI/Compose/Qt/native shells; spike gates G1–G5 |
 | `DESIGN-SYSTEM.md` | Design system v3: Windows 11 Fluent lite corporate (owner-approved hi-fi), macOS variant same layout; supersedes Material You default |
 | `ui/hifi.html` + `ui/hifi-win-*.png` / `ui/hifi-mac-*.png` | Approved hi-fi: Fluent (Windows) and macOS variant, Home/Session/Results; static, sample data |
@@ -50,8 +52,8 @@ CI has NOT run (no push); gates G1/G2/G4/G5 not passed.
 | `ui/03-dark-developer.html` | Explored direction: Dark Developer (developer details now collapsed in status bar, never GUI default) |
 | `ui/CRITIQUE.md` | UI comparison and recommendation |
 | `src/capability_probe/` | Python stdlib host/target probe CLI (`kvm`, `adb`, `java`, OS, RAM -> `CapabilityReport` JSON) |
-| `src/render_bridge/` | Python stdlib Phase 0 + contract stub (sample tree, redaction/pruning, 1:1 PNG, APK/AAB intake classification, selector/diff, RPC framing, act/snapshot/reset semantics; no JVM/Android) |
-| `src/mcp_server/` | Python stdlib MCP stdio stub (`initialize`, 11-tool `tools/list`, structured errors); AM-02: `install/launch/tree/act/screenshot/snapshot/reset` dispatch to `StubRenderSession` sample/fixture (`session_tools.py`, bare APK rejected), `logs/network/env/assert` structured-unimplemented |
+| `src/render_bridge/` | Python stdlib Phase 0 + contract stub (sample tree, redaction/pruning, 1:1 PNG, APK/AAB intake classification, selector/diff, RPC framing, act/snapshot/reset/logs/assertions over `StubRenderSession`; no JVM/Android) |
+| `src/mcp_server/` | Python stdlib MCP stdio stub (`initialize`, 11-tool `tools/list`, structured errors); AG-AM-02: `install/launch/tree/act/screenshot/logs/snapshot/reset/assert` (UI+log predicates) dispatch to `StubRenderSession` sample/fixture (`session_tools.py`, `observe_tools.py`, bare APK rejected), while `network`, `env`, and `assert` `network_*` validate inputs and return structured `CAPABILITY_UNSUPPORTED` |
 | `crates/core/src/render/` + `fixtures/render-app/` + `docs/RENDER-MVP.md` | Render fixture engine: 7 MCP tools vs declarative fixture (diff/redact/PNG/logs/assert), honest not-Android labelling, measured token diff |
 | `Cargo.toml` + `crates/core|mcp|cli` | Rust workspace: core probe/tools/errors/state snapshot, MCP stdio, headless `amulator-mcp` binary (tested Linux) |
 | `scripts/size_ram_gate.py` | G1 gate: artifact download/unpacked size + idle MCP RSS vs §8 budgets; unmeasured RAM never passes silently |
