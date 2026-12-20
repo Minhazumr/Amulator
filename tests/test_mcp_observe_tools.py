@@ -11,14 +11,17 @@ import io
 import json
 import pathlib
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from _schema_check import validate  # noqa: E402
 from mcp_server.server import McpStdioServer  # noqa: E402
-from render_bridge import StubRenderSession  # noqa: E402
+from render_bridge import StubRenderSession, fixture_session  # noqa: E402
+from render_bridge.fixture import FIXTURES  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPEC = json.loads((ROOT / "spec" / "tools.schema.json").read_text(encoding="utf-8"))
@@ -254,6 +257,143 @@ class ObserveToolsImportTests(unittest.TestCase):
             {"stub": True, "is_sample_data": True},
         )
         self.assertTrue(res["passed"])
+
+
+class InvalidFixtureInstallTests(unittest.TestCase):
+    """AM-17: malformed fixtures fail as APK_INVALID, never crash/fallback."""
+
+    def setUp(self) -> None:
+        self.server = McpStdioServer(probe_fn=lambda: FAKE_REPORT, err_stream=io.StringIO())
+
+    def _install(self, path: str) -> dict:
+        resp = self.server.handle_message({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "install", "arguments": {"apk_path": path}},
+        })
+        return resp["result"]  # type: ignore[index]
+
+    def test_invalid_fixtures_raise_value_error_and_apk_invalid(self) -> None:
+        tree = {"role": "window",
+                "bounds": {"left": 0, "top": 0, "right": 412, "bottom": 915},
+                "children": []}
+        cases = {
+            "tree_null": {"package_name": "com.example.x", "tree": None},
+            "root_null": {"fixture": "x", "root": None},
+            "root_string": {"fixture": "x", "root": "nope"},
+            "tree_string": {"package_name": "com.example.x", "tree": "nope"},
+            "empty_package": {"package_name": "", "tree": tree},
+            "blank_package": {"package_name": "  ", "tree": tree},
+            "package_not_string": {"package_name": 7, "tree": tree},
+            "viewport_string": {"package_name": "com.example.x", "tree": tree,
+                                "viewport": "412x915"},
+            "viewport_null": {"package_name": "com.example.x", "tree": tree,
+                              "viewport": None},
+            "bounds_string": {"fixture": "x", "root": {**tree, "bounds": "big"}},
+            "bounds_right_null": {"fixture": "x", "root": {**tree, "bounds": {
+                "left": 0, "top": 0, "right": None, "bottom": 915}}},
+            "bounds_left_null": {"fixture": "x", "root": {**tree, "bounds": {
+                "left": None, "top": 0, "right": 412, "bottom": 915}}},
+            "child_bounds_null": {"fixture": "x", "root": {**tree, "children": [
+                {"role": "button", "bounds": {
+                    "left": 0, "top": 0, "right": None, "bottom": 48},
+                 "children": []}]}},
+            "doc_list": ["not", "a", "doc"],
+            "doc_string": "not a doc",
+            "doc_null": None,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, doc in cases.items():
+                with self.subTest(case=name):
+                    path = pathlib.Path(tmp) / f"{name}.json"
+                    path.write_text(json.dumps(doc), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        fixture_session(path=path)
+                    res = self._install(str(path))
+                    self.assertIs(res["isError"], True, res)
+                    self.assertEqual(
+                        res["structuredContent"]["error"]["code"], "APK_INVALID")
+
+    def test_base_dashboard_root_shape_installs(self) -> None:
+        res = self._install("base-dashboard")
+        self.assertIs(res["isError"], False, res)
+        out = res["structuredContent"]["output"]
+        self.assertEqual(out["package_name"],
+                         "fixture.base_dashboard_overview_light")
+        session = fixture_session("base-dashboard")
+        self.assertEqual((session.width, session.height), (1081, 2401))
+        self.assertTrue(session.root["children"])
+
+
+class NamedFixtureWrappingTests(unittest.TestCase):
+    """AM-16/17 residual: malformed *named* fixtures -> APK_INVALID, never uncaught."""
+
+    def setUp(self) -> None:
+        self.server = McpStdioServer(probe_fn=lambda: FAKE_REPORT, err_stream=io.StringIO())
+
+    def _call(self, name: str, arguments: dict) -> dict:
+        resp = self.server.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                           "params": {"name": name, "arguments": arguments}})
+        return resp["result"]  # type: ignore[index]
+
+    def _apk_invalid(self, res: dict) -> None:
+        self.assertIs(res["isError"], True, res)
+        env = res["structuredContent"]
+        self.assertEqual(validate(env, DEFS["ErrorEnvelope"], SPEC), [])
+        self.assertEqual((env["error"]["code"], env["error"]["category"]), ("APK_INVALID", "validation"))
+        self.assertIn("Fixture is not usable", env["error"]["message"])
+
+    def test_malformed_named_fixture_install_and_launch(self) -> None:
+        docs = {"render-app": {"package_name": "com.example.notes.fixture", "tree": None},
+                "base-dashboard": {"fixture": "x", "root": None}}
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, doc in docs.items():
+                bad = pathlib.Path(tmp) / f"{name}.json"
+                bad.write_text(json.dumps(doc), encoding="utf-8")
+                with mock.patch.dict(FIXTURES, {name: bad}):
+                    for tool, args in (("install", {"apk_path": name}), ("launch", {"package_name": name})):
+                        with self.subTest(fixture=name, tool=tool):
+                            self._apk_invalid(self._call(tool, args))
+            with mock.patch.dict(FIXTURES, {"render-app": pathlib.Path(tmp) / "render-app.json"}):
+                self._apk_invalid(self._call("launch", {"package_name": "com.example.notes.fixture"}))
+
+    def test_missing_or_unparseable_named_fixture(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = pathlib.Path(tmp) / "broken.json"
+            broken.write_text("{not json", encoding="utf-8")
+            for label, path in (("missing", pathlib.Path(tmp) / "nope.json"), ("broken", broken)):
+                with mock.patch.dict(FIXTURES, {"render-app": path}):
+                    for tool, args in (("install", {"apk_path": "render-app"}), ("launch", {"package_name": "render-app"})):
+                        with self.subTest(case=label, tool=tool):
+                            self._apk_invalid(self._call(tool, args))
+
+    def test_failed_named_install_no_session_valid_still_works(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = pathlib.Path(tmp) / "render-app.json"
+            bad.write_text(json.dumps({"package_name": "com.example.notes.fixture", "tree": None}), encoding="utf-8")
+            with mock.patch.dict(FIXTURES, {"render-app": bad}):
+                self._apk_invalid(self._call("install", {"apk_path": "render-app"}))
+        res = self._call("install", {"apk_path": "render-app"})
+        self.assertIs(res["isError"], False, res)
+        out = res["structuredContent"]["output"]
+        self.assertEqual((out["package_name"], out["session_id"]), ("com.example.notes.fixture", "ses_00000001stub"))
+        self.assertIs(self._call("launch", {"package_name": "base-dashboard"})["isError"], False)
+
+    def test_install_metadata_reload_failure(self) -> None:
+        with mock.patch("mcp_server.session_tools.install_metadata", side_effect=ValueError("changed")):
+            self._apk_invalid(self._call("install", {"apk_path": "render-app"}))
+
+    def test_other_error_paths_unchanged(self) -> None:
+        cases = [("install", {"apk_path": "x.apk"}, "CAPABILITY_UNSUPPORTED"),
+                 ("install", {"apk_path": "no-such-fixture"}, "APK_INVALID"),
+                 ("launch", {"package_name": "com.example.unknown"}, "LAUNCH_FAILED"),
+                 ("install", {"apk_path": "sample"}, None),
+                 ("launch", {"package_name": "sample"}, None)]
+        for tool, args, code in cases:
+            with self.subTest(tool=tool, args=args):
+                res = self._call(tool, args)
+                self.assertIs(res["isError"], code is not None, res)
+                if code:
+                    self.assertEqual(res["structuredContent"]["error"]["code"], code)
 
 
 if __name__ == "__main__":

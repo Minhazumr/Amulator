@@ -34,20 +34,20 @@ from .observe_tools import (
     handle_network,
 )
 
-IMPLEMENTED_TOOLS = (
-    "install",
-    "launch",
-    "tree",
-    "act",
-    "screenshot",
-    "logs",
-    "snapshot",
-    "reset",
-    "assert",
-)
+IMPLEMENTED_TOOLS = ("install", "launch", "tree", "act", "screenshot",
+                     "logs", "snapshot", "reset", "assert")
 UNSUPPORTED_STUB_TOOLS = ("network", "env")
 _SAMPLE_PACKAGES = ("sample", "sample-notes")
 _FIXTURE_PACKAGES = ("base-dashboard", "render-app")
+
+
+def _load_fixture_session(name="base-dashboard", path=None):
+    """Named/by-path fixture load; failures are structured APK_INVALID."""
+    try:
+        return fixture_session(name, path=path)
+    except (ValueError, KeyError, OSError) as exc:
+        raise SelectorError("APK_INVALID", f"Fixture is not usable: {exc}",
+                            "Pass a transcribed-tree or render-fixture JSON.") from exc
 
 
 def _is_render_bundle_path(path: pathlib.Path) -> bool:
@@ -233,7 +233,7 @@ class StubSessionRegistry:
         if apk_path in _SAMPLE_PACKAGES:
             session = StubRenderSession()
         elif apk_path in _FIXTURE_PACKAGES:
-            session = fixture_session(apk_path)
+            session = _load_fixture_session(apk_path)
         elif pathlib.Path(apk_path).exists():
             candidate = pathlib.Path(apk_path)
             if _is_render_bundle_path(candidate):
@@ -243,13 +243,7 @@ class StubSessionRegistry:
                     "Pass 'sample', 'base-dashboard', 'render-app', or a fixture .json path.",
                     capability_gap="load_bundle_unimplemented",
                 )
-            try:
-                session = fixture_session(path=apk_path)
-            except (ValueError, KeyError, OSError) as exc:
-                raise SelectorError(
-                    "APK_INVALID", f"Fixture is not usable: {exc}",
-                    "Pass a transcribed-tree or render-fixture JSON.",
-                ) from exc
+            session = _load_fixture_session(path=apk_path)
         else:
             raise SelectorError(
                 "APK_INVALID", f"Cannot read {apk_path!r}.",
@@ -257,7 +251,11 @@ class StubSessionRegistry:
                 "fixture .json path.",
             )
         session_id = self._new_session(session, args.get("session_id"))
-        meta = install_metadata(apk_path, session, _SAMPLE_PACKAGES, _FIXTURE_PACKAGES)
+        try:  # re-reads the fixture; keep mid-install failures structured
+            meta = install_metadata(apk_path, session, _SAMPLE_PACKAGES, _FIXTURE_PACKAGES)
+        except (ValueError, KeyError, OSError) as exc:
+            raise SelectorError("APK_INVALID", f"Fixture is not usable: {exc}",
+                                "Pass a transcribed-tree or render-fixture JSON.") from exc
         return {
             **self._base(session_id),
             "idempotency_replayed": False,
@@ -292,10 +290,10 @@ class StubSessionRegistry:
             session = StubRenderSession()
             session_id = self._new_session(session, None)
         elif package in _FIXTURE_PACKAGES:
-            session = fixture_session(package)
+            session = _load_fixture_session(package)
             session_id = self._new_session(session, None)
         elif package == "com.example.notes.fixture":
-            session = fixture_session("render-app")
+            session = _load_fixture_session("render-app")
             session_id = self._new_session(session, None)
         else:
             raise SelectorError(
