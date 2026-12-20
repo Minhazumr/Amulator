@@ -32,6 +32,7 @@ FAKE_REPORT = {
         "render": {"available": True, "features": ["ui_tree", "logs"], "blocker": None, "hint": None},
         "emulator": {"available": False, "features": [], "blocker": "NO_HARDWARE_VIRT", "hint": "stub"},
         "device": {"available": False, "features": [], "blocker": "NO_ADB_DEVICE", "hint": "stub"},
+        "atl": {"available": False, "features": [], "blocker": "CAPABILITY_UNSUPPORTED", "hint": "stub"},
     },
     "unsupported_in_selected_mode": ["network_mock", "time_mock", "locale_mock", "location_mock"],
 }
@@ -77,6 +78,7 @@ class McpObserveToolsTests(unittest.TestCase):
     def _ok(self, name: str, arguments: dict, req_id: int = 1) -> dict:
         res = self._call(name, arguments, req_id)
         self.assertIs(res["isError"], False, f"{name} failed: {res}")
+        self.assertEqual(validate(res["structuredContent"], DEFS["ToolOutputEnvelope"], SPEC), [])
         return res["structuredContent"]["output"]
 
     def _err(self, name: str, arguments: dict, req_id: int = 1) -> dict:
@@ -100,8 +102,10 @@ class McpObserveToolsTests(unittest.TestCase):
         }, 3)
 
         # Logs: filter, cursor, tail, limit.
-        debug_logs = self._ok("logs", {"session_id": sid, "level_min": "debug"}, 4)
-        self.assertTrue(debug_logs["stub"] and debug_logs["is_sample_data"])
+        logs_res = self._call("logs", {"session_id": sid, "level_min": "debug"}, 4)
+        self.assertIs(logs_res["isError"], False)
+        self.assertTrue(logs_res["_meta"]["stub"] and logs_res["_meta"]["is_sample_data"])
+        debug_logs = logs_res["structuredContent"]["output"]
         self.assertEqual(debug_logs["log_source"], "jvm_shadow_log")
         self.assertTrue(any("seed persona" in e["message"] for e in debug_logs["entries"]))
         self.assertTrue(any("note created via new_note_btn" in e["message"]
@@ -235,6 +239,21 @@ class McpObserveToolsTests(unittest.TestCase):
                 err = self._err(tool, args, idx)
                 self.assertEqual(err["code"], "INVALID_ARGUMENT")
                 self.assertEqual(err["category"], "validation")
+
+
+class ObserveToolsImportTests(unittest.TestCase):
+    def test_am16_observe_tools_imports_evaluate_assertions(self) -> None:
+        import mcp_server.observe_tools as observe_tools
+        import render_bridge
+
+        self.assertIs(observe_tools.evaluate_assertions, render_bridge.evaluate_assertions)
+        session = StubRenderSession()
+        res = observe_tools.handle_assert(
+            session,
+            {"assertions": [{"kind": "package_is", "expected_value": session.package_name}]},
+            {"stub": True, "is_sample_data": True},
+        )
+        self.assertTrue(res["passed"])
 
 
 if __name__ == "__main__":

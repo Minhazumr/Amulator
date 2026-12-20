@@ -11,12 +11,21 @@ and UI/log `assert` predicates run honestly over the fixture session;
 from __future__ import annotations
 
 import pathlib
+import time
 from typing import Any
 
 from render_bridge import SelectorError, StubRenderSession, fixture_session
 from render_bridge.screenshot import render_stub_png
 from render_bridge.selector import resolve
 
+from ._schema_shape import (
+    format_act_output,
+    format_launch_output,
+    format_reset_output,
+    format_snapshot_output,
+    format_tree_output,
+    install_metadata,
+)
 from .errors import make_error_envelope, new_audit_id
 from .observe_tools import (
     handle_assert,
@@ -40,15 +49,13 @@ UNSUPPORTED_STUB_TOOLS = ("network", "env")
 _SAMPLE_PACKAGES = ("sample", "sample-notes")
 _FIXTURE_PACKAGES = ("base-dashboard", "render-app")
 
-_ERROR_CATEGORIES = {
-    "INVALID_ARGUMENT": "validation",
-    "CAPABILITY_UNSUPPORTED": "capability",
-    "SESSION_NOT_FOUND": "session",
-    "LAUNCH_FAILED": "target",
-    "APK_INVALID": "validation",
-    "SNAPSHOT_NOT_FOUND": "target",
-    "SNAPSHOT_EXISTS": "validation",
-}
+
+def _is_render_bundle_path(path: pathlib.Path) -> bool:
+    if path.is_file() and path.name == "render-catalog.json":
+        return True
+    if path.is_dir() and not (path / "render-fixture.json").is_file():
+        return (path / "render-catalog.json").is_file() or (path / "classes.jar").is_file()
+    return False
 
 
 class StubSessionRegistry:
@@ -65,27 +72,21 @@ class StubSessionRegistry:
         try:
             output = self._dispatch(tool, args, report)
         except SelectorError as exc:
-            details = dict(exc.details) if exc.details else {}
-            capability_gap = details.pop("capability_gap", None)
-            if exc.code == "CAPABILITY_UNSUPPORTED" and capability_gap is None:
-                capability_gap = "stub_unimplemented"
-            category = _ERROR_CATEGORIES.get(exc.code, exc.category)
-            session_id = (
-                args.get("session_id")
-                if isinstance(args.get("session_id"), str)
-                else None
-            )
+            details = dict(exc.details) if exc.details else None
+            raw_sid = args.get("session_id")
+            session_id = raw_sid if isinstance(raw_sid, str) else None
             return True, make_error_envelope(
                 code=exc.code,
-                category=category,
+                category=exc.category,
                 retryable=exc.retryable,
                 mode="render",
-                capability_gap=capability_gap,
+                capability_gap=exc.capability_gap,
                 message=exc.message,
                 hint=exc.hint,
+                audit_id=exc.audit_id,
                 session_id=session_id,
                 capability_report=report if exc.code == "CAPABILITY_UNSUPPORTED" else None,
-                details=details or None,
+                details=details,
             )
         return False, {"ok": True, "tool": tool, "output": output}
 
@@ -128,20 +129,16 @@ class StubSessionRegistry:
             raise SelectorError(
                 "CAPABILITY_UNSUPPORTED",
                 f"Mode {mode!r} is not implemented yet; render stub only.",
-                "Use mode=render (or auto) against the sample/fixture.",
+                "Use mode=render/auto for fixture, mode=emulator via the MCP server.",
                 capability_gap=f"{mode}_unimplemented",
             )
 
     @staticmethod
-    def _base(session_id: str, session: StubRenderSession) -> dict[str, Any]:
+    def _base(session_id: str) -> dict[str, Any]:
         return {
             "audit_id": new_audit_id(),
             "session_id": session_id,
             "mode": "render",
-            "stub": True,
-            "is_sample_data": True,
-            "engine": session.engine,
-            "label": session.label,
         }
 
     # -- dispatch -----------------------------------------------------
@@ -152,6 +149,13 @@ class StubSessionRegistry:
             return self._install(args, report)
         if tool == "launch":
             return self._launch(args, report)
+        if tool not in IMPLEMENTED_TOOLS and tool not in UNSUPPORTED_STUB_TOOLS:
+            raise SelectorError(
+                "CAPABILITY_UNSUPPORTED",
+                f"Tool {tool!r} is not implemented yet in stub registry.",
+                f"Implemented: {', '.join(IMPLEMENTED_TOOLS)}.",
+                capability_gap="stub_unimplemented",
+            )
         session_id, session = self._session(args)
         if tool == "tree":
             return self._tree(session_id, session, args)
@@ -160,9 +164,9 @@ class StubSessionRegistry:
         if tool == "screenshot":
             return self._screenshot(session_id, session, args)
         if tool == "logs":
-            return handle_logs(session, args, self._base(session_id, session))
+            return handle_logs(session, args, self._base(session_id))
         if tool == "assert":
-            return handle_assert(session, args, self._base(session_id, session))
+            return handle_assert(session, args, self._base(session_id))
         if tool == "network":
             handle_network(args)
         if tool == "env":
@@ -175,40 +179,36 @@ class StubSessionRegistry:
                     "Pass a snapshot name.",
                 )
             out = session.snapshot(name, overwrite=bool(args.get("overwrite")))
-            return {**self._base(session_id, session), **out}
+            return format_snapshot_output(self._base(session_id), session, out)
         if tool == "reset":
             return self._reset(session_id, session, args)
-        raise SelectorError(
-            "CAPABILITY_UNSUPPORTED",
-            f"Tool {tool!r} not implemented in stub registry.",
-            f"Implemented: {', '.join(IMPLEMENTED_TOOLS)}.",
-            capability_gap="stub_unimplemented",
-        )
+        raise AssertionError(f"Unhandled tool: {tool!r}")
 
     def _reset(
         self, session_id: str, session: StubRenderSession, args: dict[str, Any]
     ) -> dict[str, Any]:
+        started = time.monotonic()
         target = args.get("target")
         if not isinstance(target, str) or not target:
             raise SelectorError(
                 "INVALID_ARGUMENT", "reset requires `target`.",
                 "Use snapshot|clean_boot|app_data|session.",
             )
-        base = self._base(session_id, session)
+        base = self._base(session_id)
         if target == "session":
             self._sessions.pop(session_id, None)
-            return {
-                **base,
-                "ok": True,
-                "target": "session",
-                "reset_scope": "session",
-                "snapshot_name": None,
-                "session_closed": True,
-                "rev_id": None,
-            }
+            return format_reset_output(
+                base, reset_scope="session", target="session", snapshot_name=None,
+                session_closed=True, duration_ms=max(0, int((time.monotonic() - started) * 1000)),
+                rev_id=None,
+            )
         out = session.reset(target, args.get("snapshot_name"))
         scope = "app_data" if target == "app_data" else "jvm_memory"
-        return {**base, **out, "reset_scope": scope, "session_closed": False}
+        return format_reset_output(
+            base, reset_scope=scope, target=out["target"], snapshot_name=out["snapshot_name"],
+            session_closed=False, duration_ms=max(0, int((time.monotonic() - started) * 1000)),
+            rev_id=out["rev_id"],
+        )
 
     def _install(
         self, args: dict[str, Any], report: dict[str, Any]
@@ -227,8 +227,7 @@ class StubSessionRegistry:
                 "CAPABILITY_UNSUPPORTED",
                 "Bare APK/AAB cannot run in render mode: Robolectric needs "
                 "JVM test-classpath bytecode, not dex/AAB modules.",
-                "Supply a fixture/sample, or route the APK to "
-                "emulator/device (not implemented yet).",
+                "Supply a fixture/sample, or install with mode=emulator.",
                 capability_gap="robolectric_classpath",
             )
         if apk_path in _SAMPLE_PACKAGES:
@@ -236,6 +235,14 @@ class StubSessionRegistry:
         elif apk_path in _FIXTURE_PACKAGES:
             session = fixture_session(apk_path)
         elif pathlib.Path(apk_path).exists():
+            candidate = pathlib.Path(apk_path)
+            if _is_render_bundle_path(candidate):
+                raise SelectorError(
+                    "CAPABILITY_UNSUPPORTED",
+                    "Render bundle loading (`load_bundle`) is not implemented yet in the Python stub.",
+                    "Pass 'sample', 'base-dashboard', 'render-app', or a fixture .json path.",
+                    capability_gap="load_bundle_unimplemented",
+                )
             try:
                 session = fixture_session(path=apk_path)
             except (ValueError, KeyError, OSError) as exc:
@@ -250,15 +257,19 @@ class StubSessionRegistry:
                 "fixture .json path.",
             )
         session_id = self._new_session(session, args.get("session_id"))
+        meta = install_metadata(apk_path, session, _SAMPLE_PACKAGES, _FIXTURE_PACKAGES)
         return {
-            **self._base(session_id, session),
+            **self._base(session_id),
+            "idempotency_replayed": False,
             "package_name": session.package_name,
+            **meta,
             "capability_report": report,
         }
 
     def _launch(
         self, args: dict[str, Any], report: dict[str, Any]
     ) -> dict[str, Any]:
+        started = time.monotonic()
         self._check_mode(args)
         package = args.get("package_name")
         if not isinstance(package, str) or not package:
@@ -301,16 +312,11 @@ class StubSessionRegistry:
             "StubRender",
             f"launched {session.package_name}/{session.activity} (sample fixture)",
         )
-        out = {
-            **self._base(session_id, session),
-            "package_name": session.package_name,
-            "activity": session.activity,
-            "pid": None,
-            "capability_report": report,
-        }
-        if args.get("include_tree", True):
-            out["initial_tree"] = session.tree()
-        return out
+        return format_launch_output(
+            self._base(session_id), session, report,
+            bool(args.get("include_tree", True)),
+            max(0, int((time.monotonic() - started) * 1000)),
+        )
 
     def _tree(
         self, session_id: str, session: StubRenderSession, args: dict[str, Any]
@@ -323,11 +329,9 @@ class StubSessionRegistry:
                 "Use format=full (diff is in the Rust fixture engine).",
                 capability_gap="tree_diff_python_stub",
             )
-        out = {**self._base(session_id, session), **session.tree()}
         root_selector = args.get("root_selector")
-        if root_selector is not None:
-            out["root"] = resolve(session.root, root_selector)
-        return out
+        root_node = resolve(session.root, root_selector) if root_selector is not None else session.root
+        return format_tree_output(self._base(session_id), session, root_node)
 
     def _act(
         self, session_id: str, session: StubRenderSession, args: dict[str, Any]
@@ -356,9 +360,7 @@ class StubSessionRegistry:
         out = session.act(
             action, selector, text=text if isinstance(text, str) else None
         )
-        if not args.get("return_diff", True):
-            out = {**out, "diff": None}
-        return {**self._base(session_id, session), **out}
+        return format_act_output(self._base(session_id), out, bool(args.get("return_diff", True)))
 
     def _screenshot(
         self, session_id: str, session: StubRenderSession, args: dict[str, Any]
@@ -387,7 +389,8 @@ class StubSessionRegistry:
                 capability_gap="crop_screenshot_python_stub",
             )
         return {
-            **self._base(session_id, session),
+            **self._base(session_id),
+            "mode_fidelity": "software_layout_approx",
             "rev_id": session.rev_id,
             "screenshot": render_stub_png(session.width, session.height),
         }
