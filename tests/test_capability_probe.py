@@ -102,7 +102,7 @@ class CapabilityProbeTests(unittest.TestCase):
         data = json.loads(proc.stdout)
         for key in ("selected_mode", "reason", "probed_at", "modes", "unsupported_in_selected_mode"):
             self.assertIn(key, data)
-        self.assertEqual(set(data["modes"].keys()), {"render", "emulator", "device"})
+        self.assertEqual(set(data["modes"].keys()), {"render", "emulator", "device", "atl"})
 
 
 if __name__ == "__main__":

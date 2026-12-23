@@ -41,7 +41,7 @@ def list_mcp_tools(schema_path: pathlib.Path = _DEFAULT_SCHEMA_PATH) -> list[dic
     for name in TOOL_NAMES:
         input_key = f"{name.capitalize()}Input"
         input_def = defs[input_key]
-        input_schema = {
+        input_schema: dict[str, Any] = {
             "$schema": spec.get("$schema", "https://json-schema.org/draft/2020-12/schema"),
             "type": "object",
             "properties": input_def.get("properties", {}),
@@ -49,6 +49,8 @@ def list_mcp_tools(schema_path: pathlib.Path = _DEFAULT_SCHEMA_PATH) -> list[dic
             "additionalProperties": input_def.get("additionalProperties", False),
             "$defs": defs,
         }
+        if "allOf" in input_def:
+            input_schema["allOf"] = input_def["allOf"]
         tools.append(
             {
                 "name": name,

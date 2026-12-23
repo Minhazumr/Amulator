@@ -3,7 +3,8 @@
 Status: **CI written, not yet run.** The Tauri shell exists
 (`crates/shell/`, GUI wired to core `app_state`) but has not compiled
 on the dev VM (no WebKitGTK dev libs) and no workflow run has
-happened (no push yet), so nothing here has produced an artifact.
+happened (no push yet), so CI has not produced any installer artifact
+(local `dist/` holds only unsigned Linux fixture/preview archives).
 Canonical workflow: `.github/workflows/build.yml`;
 `packaging.yml` is a manual-dispatch caller. Planned ≠ implemented.
 
@@ -17,7 +18,7 @@ to be measured at gate G1, not assumed), `app/tauri.conf.example.json`.
 | --- | --- | --- | --- |
 | Windows x64 | `windows-latest` | NSIS `.exe` (per-user) + MSI | WebView2 evergreen via download bootstrapper — never bundle a fixed runtime (size budget); offline machines use the documented bootstrapper path |
 | macOS arm64 (+ x64/universal TBD by G1 size data) | `macos-latest` | `.app` + `.dmg` | System WKWebView; minimum macOS 11 in draft config |
-| Linux x64 | `ubuntu-22.04` | `.deb` + `.rpm` primary; AppImage only if it meets budget without bundling all of WebKitGTK, else documented non-goal for v1 | System WebKitGTK 4.1 + GTK 3 declared as package dependencies |
+| Linux x64 | `ubuntu-24.04` | `.deb` + `.rpm` primary; AppImage only if it meets budget without bundling all of WebKitGTK, else documented non-goal for v1 | System WebKitGTK 4.1 + GTK 3 declared as package dependencies |
 
 Heavy per-mode packs (JRE/Robolectric render-pack, QEMU + system
 image emu-pack) stay separate lazy downloads with SHA-256
@@ -68,8 +69,9 @@ developer builds**. They are for the team only:
 
 - Triggers: manual (`workflow_dispatch`), version tags (`v*`), and
   `workflow_call` from `packaging.yml`. No PR builds.
-- Matrix: windows-latest (nsis,msi) / macos-latest (app,dmg) /
-  ubuntu-24.04 (deb,rpm); `fail-fast: false`.
+- Matrix: `windows-latest` (`windows-x64`: `nsis,msi`) / `macos-latest`
+  (`macos-arm64`: `app,dmg`) / `ubuntu-24.04` (`linux-x64`: `deb,rpm`);
+  `fail-fast: false`.
 - Always: frontend checks (JS syntax, Node core-state tests, Python
   suite incl. SAMPLE/MCP-collapsed invariants), cargo workspace
   tests, headless `amulator-mcp` build, Tauri bundle, SHA-256
@@ -78,9 +80,11 @@ developer builds**. They are for the team only:
   the headless binary ≤35 MiB, frontend unpacked ≤90 MiB, idle MCP
   RSS ≤120 MiB (measured Linux/macOS; Windows RAM reported NOT
   MEASURED, never a fake pass). Over-budget fails the job.
-- Signing is inert until the named secrets exist; absence yields an
-  explicitly-labelled unsigned dev artifact, never a silent
-  "release". No release is published; artifacts only (14 days).
+- Signing is inert until the named secrets exist
+  (`WINDOWS_CERTIFICATE`, `APPLE_CERTIFICATE`; absent secrets emit
+  a `::warning::`); every run writes `UNSIGNED-DEV-BUILD.txt` and
+  uploads `amulator-<label>-unsigned-dev` artifacts only (14-day
+  retention, no release published).
 
 Pin action/tool versions before first real release; the draft uses
 major-version tags for readability. Cache Rust builds per OS once

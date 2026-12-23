@@ -29,7 +29,7 @@ pub fn list_mcp_tools() -> Result<Vec<Value>, String> {
         if input.is_null() {
             return Err(format!("Missing $defs/{key} in spec"));
         }
-        let input_schema = json!({
+        let mut input_schema = json!({
             "$schema": spec.get("$schema").cloned()
                 .unwrap_or_else(|| json!("https://json-schema.org/draft/2020-12/schema")),
             "type": "object",
@@ -39,6 +39,9 @@ pub fn list_mcp_tools() -> Result<Vec<Value>, String> {
                 .cloned().unwrap_or_else(|| json!(false)),
             "$defs": defs,
         });
+        if let Some(all_of) = input.get("allOf") {
+            input_schema["allOf"] = all_of.clone();
+        }
         tools.push(json!({
             "name": name,
             "description": input.get("description").cloned()
@@ -66,5 +69,22 @@ mod tests {
         let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
         assert_eq!(names, TOOL_NAMES);
         assert!(tools.iter().all(|t| t["inputSchema"]["type"] == "object"));
+    }
+
+    #[test]
+    fn preserves_all_of_conditional_schemas() {
+        let spec: Value = serde_json::from_str(SCHEMA).unwrap();
+        let defs = &spec["$defs"];
+        let tools = list_mcp_tools().unwrap();
+        let mut with_all_of = Vec::new();
+        for tool in &tools {
+            let name = tool["name"].as_str().unwrap();
+            let key = format!("{}Input", capitalize(name));
+            assert_eq!(tool["inputSchema"].get("allOf"), defs[&key].get("allOf"), "{name}");
+            if tool["inputSchema"].get("allOf").is_some() {
+                with_all_of.push(name);
+            }
+        }
+        assert_eq!(with_all_of, vec!["act", "network", "reset"]);
     }
 }

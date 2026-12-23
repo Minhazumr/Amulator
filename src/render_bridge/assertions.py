@@ -198,22 +198,32 @@ def evaluate_assertions(session: Any, args: dict[str, Any]) -> dict[str, Any]:
         raise SelectorError(
             "INVALID_ARGUMENT", f"Unknown match mode {match_mode!r}.",
             "Use 'all' or 'any'.")
-    if "timeout_ms" in args:
-        _validate_int_range(args["timeout_ms"], "timeout_ms", 0, 30000)
-    if "poll_interval_ms" in args:
-        _validate_int_range(args["poll_interval_ms"], "poll_interval_ms", 50, 2000)
+    # Schema defaults (AssertInput): poll until timeout_ms, as spec 5.11
+    # promises. timeout_ms=0 means a single evaluation (emulator mode
+    # passes 0 and runs its own capture/poll loop around this function).
+    timeout_ms = _validate_int_range(
+        args.get("timeout_ms", 3000), "timeout_ms", 0, 30000)
+    poll_ms = _validate_int_range(
+        args.get("poll_interval_ms", 200), "poll_interval_ms", 50, 2000)
     capture_on_failure = args.get("capture_screenshot_on_failure", True)
     if not isinstance(capture_on_failure, bool):
         raise SelectorError(
             "INVALID_ARGUMENT", "`capture_screenshot_on_failure` must be boolean.",
             "Pass true or false.")
 
-    results = [_eval_one(session, idx, spec) for idx, spec in enumerate(specs)]
-    passed = (
-        all(r["passed"] for r in results)
-        if match_mode == "all"
-        else any(r["passed"] for r in results)
-    )
+    deadline = started + timeout_ms / 1000
+    while True:
+        # Validation/capability errors raise on the first pass, unretried.
+        results = [_eval_one(session, idx, spec) for idx, spec in enumerate(specs)]
+        passed = (
+            all(r["passed"] for r in results)
+            if match_mode == "all"
+            else any(r["passed"] for r in results)
+        )
+        remaining = deadline - time.monotonic()
+        if passed or remaining <= 0:
+            break
+        time.sleep(min(poll_ms / 1000, remaining))
     failure_shot = (
         render_stub_png(session.width, session.height)
         if (not passed and capture_on_failure)

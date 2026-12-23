@@ -66,12 +66,12 @@
     },
     "ExecutionMode": {
       "type": "string",
-      "enum": ["render", "emulator", "device"],
-      "description": "Active runtime execution backend: render (Robolectric JVM), emulator (QEMU/crosvm + AOSP), or device (ADB physical device)."
+      "enum": ["render", "emulator", "device", "atl"],
+      "description": "Active runtime execution backend: render (Robolectric JVM), emulator (QEMU/crosvm + AOSP), device (ADB physical device), or atl (Android Translation Layer app process under Xvfb, no VM/system image)."
     },
     "ModeOrAuto": {
       "type": "string",
-      "enum": ["auto", "render", "emulator", "device"],
+      "enum": ["auto", "render", "emulator", "device", "atl"],
       "description": "Requested execution mode or 'auto' for host/device probe selection."
     },
     "CapabilityFeature": {
@@ -140,7 +140,7 @@
       "properties": {
         "selected_mode": {
           "type": "string",
-          "enum": ["render", "emulator", "device", "none"],
+          "enum": ["render", "emulator", "device", "atl", "none"],
           "description": "Currently selected mode, or 'none' if no mode is viable."
         },
         "reason": {
@@ -153,11 +153,12 @@
         "modes": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["render", "emulator", "device"],
+          "required": ["render", "emulator", "device", "atl"],
           "properties": {
             "render": { "$ref": "#/$defs/ModeCapability" },
             "emulator": { "$ref": "#/$defs/ModeCapability" },
-            "device": { "$ref": "#/$defs/ModeCapability" }
+            "device": { "$ref": "#/$defs/ModeCapability" },
+            "atl": { "$ref": "#/$defs/ModeCapability" }
           }
         },
         "unsupported_in_selected_mode": {
@@ -196,6 +197,7 @@
         "NO_ADB_DEVICE",
         "DEVICE_UNAUTHORIZED",
         "DEVICE_OFFLINE",
+        "RAM_GATE_BLOCKED",
         "ABI_MISMATCH",
         "APK_INVALID",
         "INSTALL_FAILED",
@@ -236,7 +238,7 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["render", "emulator", "device", "none"],
+          "enum": ["render", "emulator", "device", "atl", "none"],
           "description": "Execution mode active when the error occurred."
         },
         "capability_gap": {
@@ -344,7 +346,7 @@
         "tool": { "$ref": "#/$defs/ToolName" },
         "mode": {
           "type": "string",
-          "enum": ["render", "emulator", "device", "none"]
+          "enum": ["render", "emulator", "device", "atl", "none"]
         },
         "idempotency_key": {
           "type": ["string", "null"],
@@ -1119,7 +1121,7 @@
         "idempotency_replayed": { "type": "boolean" },
         "input_source": {
           "type": "string",
-          "enum": ["robolectric_dispatch", "accessibility_uiautomator", "adb_input"]
+          "enum": ["robolectric_dispatch", "accessibility_uiautomator", "adb_input", "xtest_input"]
         },
         "action": { "type": "string" },
         "target_ref": {
@@ -1174,7 +1176,7 @@
         "mode": { "$ref": "#/$defs/ExecutionMode" },
         "mode_fidelity": {
           "type": "string",
-          "enum": ["software_layout_approx", "virtual_framebuffer", "device_screencap"],
+          "enum": ["software_layout_approx", "virtual_framebuffer", "device_screencap", "xvfb_framebuffer"],
           "description": "Explicitly discloses whether pixels come from software layout approximation, VM framebuffer, or physical screencap."
         },
         "rev_id": { "type": ["integer", "null"], "minimum": 1 },
@@ -1221,7 +1223,7 @@
         "mode": { "$ref": "#/$defs/ExecutionMode" },
         "log_source": {
           "type": "string",
-          "enum": ["jvm_shadow_log", "logcat"]
+          "enum": ["jvm_shadow_log", "logcat", "atl_process_log"]
         },
         "entries": {
           "type": "array",

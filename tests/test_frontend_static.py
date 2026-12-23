@@ -33,6 +33,11 @@ class FrontendFilesTest(unittest.TestCase):
         data = read(APP / "sample-data.js")
         self.assertIn("virtualization", data)
         self.assertIn("no VM snapshots", data)
+        shell_html = read(ROOT / "crates" / "shell" / "ui" / "index.html")
+        self.assertIn("SAMPLE", shell_html)
+        self.assertIn("sample", shell_html.lower().split("<title>")[1].split("</title>")[0])
+        self.assertIn("not real Android", shell_html)
+        self.assertIn("fixture-backed", shell_html)
 
     def test_developer_details_collapsed_never_auto_expanded(self):
         html = read(APP / "index.html")
@@ -128,7 +133,10 @@ class PackagingDraftTest(unittest.TestCase):
     def test_packaging_doc_caveats(self):
         doc = read(ROOT / "docs" / "PACKAGING.md")
         for term in ("SmartScreen", "Gatekeeper", "notarization",
-                     "WebView2", "WebKitGTK", "unsigned"):
+                     "WebView2", "WebKitGTK", "unsigned",
+                     "windows-latest", "macos-latest", "ubuntu-24.04",
+                     "windows-x64", "macos-arm64", "linux-x64",
+                     "amulator-<label>-unsigned-dev", "UNSIGNED-DEV-BUILD.txt"):
             self.assertIn(term, doc)
 
 

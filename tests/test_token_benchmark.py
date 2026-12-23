@@ -94,6 +94,15 @@ class TokenBenchmarkTests(unittest.TestCase):
         self.assertIn(method, ("tiktoken:cl100k_base", "regex-estimate-uncalibrated"))
         self.assertEqual(bench.count_tokens(""), (0, method))
 
+    def test_docs_token_benchmark_honesty_and_sync(self) -> None:
+        doc = (ROOT / "docs" / "TOKEN-BENCHMARK.md").read_text(encoding="utf-8")
+        self.assertIn("Not a live\ncompetitor measurement", doc)
+        self.assertIn("sample data", doc)
+        self.assertIn("not live captures", doc)
+        for row in bench.run_benchmark()["rows"]:
+            expected = f"| {row['screen']} ({row['source_nodes']}) | {row['format']} | {row['chars']} |"
+            self.assertIn(expected, doc)
+
 
 if __name__ == "__main__":
     unittest.main()

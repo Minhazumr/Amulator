@@ -59,7 +59,9 @@ class IntakeTests(unittest.TestCase):
         self.assertTrue(r["inspect_only"])
         self.assertEqual(r["dex_files"], ["classes.dex", "classes2.dex"])
         self.assertEqual(r["native_abis"], ["arm64-v8a"])
-        self.assertIn("RENDER_APK_ONLY_OPAQUE", _codes(r))
+        self.assertIn("CAPABILITY_UNSUPPORTED", _codes(r))
+        self.assertEqual(r["errors"][-1]["capability_gap"], "robolectric_classpath")
+        self.assertEqual(r["errors"][-1]["details"]["intake_code"], "RENDER_APK_ONLY_OPAQUE")
         self.assertTrue(any("RENDER_NATIVE_SO_UNSUPPORTED" in w
                             for w in r["warnings"]))
 
@@ -73,7 +75,9 @@ class IntakeTests(unittest.TestCase):
         r = classify_archive(aab, "app-release.aab")
         self.assertEqual(r["kind"], "aab")
         self.assertFalse(r["renderable_as_is"])
-        self.assertIn("RENDER_APK_ONLY_OPAQUE", _codes(r))
+        self.assertIn("CAPABILITY_UNSUPPORTED", _codes(r))
+        self.assertEqual(r["errors"][-1]["capability_gap"], "robolectric_classpath")
+        self.assertEqual(r["errors"][-1]["details"]["intake_code"], "RENDER_APK_ONLY_OPAQUE")
         self.assertIn("bundletool", r["errors"][-1]["hint"])
 
     def test_invalid_and_traversal_archives_rejected(self) -> None:

@@ -12,6 +12,8 @@ import json
 import pathlib
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -20,7 +22,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from _schema_check import validate  # noqa: E402
 from mcp_server.server import McpStdioServer  # noqa: E402
-from render_bridge import StubRenderSession, fixture_session  # noqa: E402
+from render_bridge import (  # noqa: E402
+    SelectorError,
+    StubRenderSession,
+    evaluate_assertions,
+    fixture_session,
+)
 from render_bridge.fixture import FIXTURES  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -154,7 +161,7 @@ class McpObserveToolsTests(unittest.TestCase):
 
         # Assert failure returns isError=False with failure screenshot (unless disabled).
         failed = self._ok("assert", {
-            "session_id": sid,
+            "session_id": sid, "timeout_ms": 0,
             "assertions": [{"kind": "text_equals", "selector": {"resource_id": "header_title"},
                             "expected_text": "Wrong"}],
         }, 8)
@@ -163,7 +170,7 @@ class McpObserveToolsTests(unittest.TestCase):
         self.assertEqual(failed["failure_screenshot"]["format"], "png")
 
         failed_no_shot = self._ok("assert", {
-            "session_id": sid,
+            "session_id": sid, "timeout_ms": 0,
             "match": "any",
             "capture_screenshot_on_failure": False,
             "assertions": [
@@ -242,6 +249,67 @@ class McpObserveToolsTests(unittest.TestCase):
                 err = self._err(tool, args, idx)
                 self.assertEqual(err["code"], "INVALID_ARGUMENT")
                 self.assertEqual(err["category"], "validation")
+
+
+class AssertPollingTests(unittest.TestCase):
+    """Spec 5.11: assert polls until timeout_ms (schema default 3000)."""
+
+    def test_late_log_passes_within_timeout(self) -> None:
+        session = StubRenderSession()
+        timer = threading.Timer(
+            0.15, session.append_log, args=("info", "App", "ready-now"))
+        timer.start()
+        try:
+            started = time.monotonic()
+            res = evaluate_assertions(session, {
+                "timeout_ms": 2000, "poll_interval_ms": 50,
+                "assertions": [{"kind": "log_contains",
+                                "expected_text": "ready-now"}],
+            })
+            elapsed = time.monotonic() - started
+        finally:
+            timer.join()
+        self.assertTrue(res["passed"], res)
+        self.assertGreaterEqual(elapsed, 0.1)
+        self.assertLess(elapsed, 2.0)
+        self.assertGreaterEqual(res["duration_ms"], 100)
+
+    def test_failure_waits_timeout_then_returns(self) -> None:
+        session = StubRenderSession()
+        started = time.monotonic()
+        res = evaluate_assertions(session, {
+            "timeout_ms": 300, "poll_interval_ms": 50,
+            "capture_screenshot_on_failure": False,
+            "assertions": [{"kind": "log_contains",
+                            "expected_text": "never-appears"}],
+        })
+        elapsed = time.monotonic() - started
+        self.assertFalse(res["passed"], res)
+        self.assertGreaterEqual(elapsed, 0.3)
+        self.assertLess(elapsed, 1.5)
+
+    def test_zero_timeout_is_single_shot_and_errors_not_retried(self) -> None:
+        session = StubRenderSession()
+        started = time.monotonic()
+        res = evaluate_assertions(session, {
+            "timeout_ms": 0, "capture_screenshot_on_failure": False,
+            "assertions": [{"kind": "log_contains",
+                            "expected_text": "never-appears"}],
+        })
+        self.assertFalse(res["passed"], res)
+        self.assertLess(time.monotonic() - started, 0.25)
+        for spec, code in (
+            ({"kind": "network_called",
+              "network_match": {"path_pattern": "/v1"}}, "CAPABILITY_UNSUPPORTED"),
+            ({"kind": "bogus_kind"}, "INVALID_ARGUMENT"),
+        ):
+            started = time.monotonic()
+            with self.assertRaises(SelectorError) as ctx:
+                evaluate_assertions(session, {
+                    "timeout_ms": 5000, "poll_interval_ms": 50,
+                    "assertions": [spec]})
+            self.assertEqual(ctx.exception.code, code)
+            self.assertLess(time.monotonic() - started, 0.25)
 
 
 class ObserveToolsImportTests(unittest.TestCase):

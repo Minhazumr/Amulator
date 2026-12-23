@@ -4,7 +4,7 @@
 **Machine-Readable Schema:** [`tools.schema.json`](./tools.schema.json) (JSON Schema Draft 2020-12)  
 **Related Context:** [`../CONCEPT.md`](../CONCEPT.md), [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)
 
-This document defines the Amulator MCP tool contract across all three execution modes: `render` (Robolectric JVM fallback), `emulator` (QEMU/crosvm + AOSP image), and `device` (physical device over ADB).
+This document defines the Amulator MCP tool contract across four execution modes: `render` (Robolectric JVM fallback), `emulator` (QEMU/crosvm + AOSP image), `device` (physical device over ADB), and `atl` (Android Translation Layer app process under Xvfb — real app, no VM/system image, no UI tree; see `../docs/ATL-MODE.md`).
 
 ---
 
@@ -23,7 +23,7 @@ This document defines the Amulator MCP tool contract across all three execution 
 Amulator exposes the same 11 tools over two local MCP transports:
 
 1. **`stdio` (Default for Local Agents):**
-   - Spawned as a child process of the MCP client (`agentic-emu mcp --mode auto|render|emulator|device`).
+   - Spawned as a child process of the MCP client (`agentic-emu mcp --mode auto|render|emulator|device|atl`).
    - Newline-delimited JSON-RPC 2.0 on `stdin`/`stdout`; diagnostic logs go strictly to `stderr`.
    - Principal identity derives from local OS process ownership.
 2. **Authenticated `localhost` HTTP / Streamable MCP or Unix Socket:**
@@ -125,7 +125,7 @@ Every tool response includes `audit_id`, `session_id`, and `mode`. Mutating tool
 - **Inputs (`#/$defs/InstallInput`):**
   - `apk_path` *(required, string)*: Host path to `.apk`. Canonicalized and verified (`PK\x03\x04` ZIP/APK header + manifest parse); traversal fails with `PATH_TRAVERSAL_BLOCKED`.
   - `session_id` *(optional, `SessionId`)*: Existing session; omit to bootstrap a new session.
-  - `mode` *(optional, `"auto"|"render"|"emulator"|"device"`, default `"auto"`)*: Ignored if `session_id` already exists (mismatch returns `INVALID_ARGUMENT`).
+  - `mode` *(optional, `"auto"|"render"|"emulator"|"device"|"atl"`, default `"auto"`)*: Ignored if `session_id` already exists (mismatch returns `INVALID_ARGUMENT`).
   - `device_serial` *(optional, string)*: Pin ADB serial in `device` mode.
   - `refresh_capabilities` *(optional, boolean, default `false`)*.
   - `grant_permissions` *(optional, boolean, default `true`)*.
@@ -279,7 +279,7 @@ Every tool response includes `audit_id`, `session_id`, and `mode`. Mutating tool
 - **Purpose:** Configure session-scoped HTTP/HTTPS interception mock/fault rules or inspect recorded requests.
 - **Mock Rule Semantics:** Rules are evaluated in ascending `priority` order (`0` highest; default `100`). First matching enabled rule wins; `times` bounds match count. Unmatched requests follow `egress_policy` (`deny_unmatched` returns `502` synthetic block; `allow_passthrough` forwards to upstream).
 - **Mode Fidelity:** `render` intercepts JVM HTTP clients/shadows; `emulator` routes `virtio-net` through host proxy with an ephemeral per-install CA; `device` uses `adb reverse` on configured local ports (arbitrary HTTPS MITM on unrooted release apps fails or is not intercepted unless app trusts test CA).
-- **Inputs (`#/$defs/NetworkInput`):** `session_id` *(required)*, `operation` (`set_rules|add_rules|remove_rules|clear_rules|list_rules|get_recorded`), `rules`, `rule_ids`, `egress_policy`, `recorded_cursor`, `recorded_limit` *(default `50`)*, `idempotency_key`.
+- **Inputs (`#/$defs/NetworkInput`):** `session_id` *(required)*, `operation` *(required: `set_rules|add_rules|remove_rules|clear_rules|list_rules|get_recorded`)*, `rules` *(required for `set_rules`/`add_rules`)*, `rule_ids` *(required for `remove_rules`)*, `egress_policy`, `recorded_cursor`, `recorded_limit` *(default `50`)*, `idempotency_key`.
 - **Outputs (`#/$defs/NetworkOutput`):** `audit_id`, `session_id`, `mode`, `idempotency_replayed`, `interception_scope`, `operation`, `egress_policy`, `rules`, `recorded_requests`, `next_recorded_cursor`.
 - **Example:**
   ```json
@@ -388,6 +388,7 @@ When a tool fails, the MCP `tools/call` response sets `isError: true` and return
 | `NO_ADB_DEVICE` | `capability` | `true` | `device` requested with no connected ADB target |
 | `DEVICE_UNAUTHORIZED` | `capability` | `true` | ADB RSA debugging prompt unaccepted |
 | `DEVICE_OFFLINE` | `target` | `true` | ADB target disconnected or offline |
+| `RAM_GATE_BLOCKED` | `capability` | `true` | Emulator offline and host MemAvailable below the phone-mode RAM gate; not booted (`details.mem_available_mib`/`gate_mib`) |
 | `ABI_MISMATCH` | `target` | `false` | APK native `.so` ABIs incompatible with target image |
 | `APK_INVALID` | `validation` | `false` | Corrupt archive, bad magic bytes, or missing manifest |
 | `INSTALL_FAILED` | `target` | `false` | Package manager rejected APK (signature, downgrade, space) |
