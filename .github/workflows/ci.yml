@@ -1,0 +1,36 @@
+# Lightweight CI: headless core tests on GitHub runners so heavy
+# compiles do not run on the low-RAM dev VM. Full unsigned bundles
+# stay in build.yml (manual dispatch / tags).
+name: ci
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Frontend + Python tests
+        run: |
+          set -euo pipefail
+          node --check app/main.js
+          node --check app/core-state.js
+          node --check app/sample-data.js
+          node --test tests/test_core_state.mjs
+          python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Headless core tests + MCP/CLI build
+        run: |
+          cargo test --workspace
+          cargo build --release -p amulator-cli
