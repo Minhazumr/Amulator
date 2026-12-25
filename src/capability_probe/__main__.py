@@ -16,7 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=["auto", "render", "emulator", "device"],
+        choices=["auto", "render", "emulator", "device", "atl"],
         default="auto",
         help="Preferred mode to evaluate (default: auto).",
     )

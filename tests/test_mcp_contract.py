@@ -24,6 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 from _schema_check import validate  # noqa: E402
 from mcp_server.errors import invalid_argument_error, unimplemented_tool_error  # noqa: E402
 from mcp_server.server import McpStdioServer, run_stdio_server  # noqa: E402
+from mcp_server.session_tools import IMPLEMENTED_TOOLS, UNSUPPORTED_STUB_TOOLS  # noqa: E402
 from mcp_server.tools import TOOL_NAMES, list_mcp_tools  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -38,7 +39,7 @@ FAKE_REPORT = {
     "probed_at": "2026-12-14T16:50:00Z",
     "modes": {
         m: {"available": False, "features": [], "blocker": "CAPABILITY_UNSUPPORTED", "hint": "stub"}
-        for m in ("render", "emulator", "device")
+        for m in ("render", "emulator", "device", "atl")
     },
     "unsupported_in_selected_mode": [],
 }
@@ -219,6 +220,34 @@ class ToolsListContractTests(unittest.TestCase):
 
     def test_list_mcp_tools_is_deterministic(self) -> None:
         self.assertEqual(list_mcp_tools(), self.tools)
+
+    def test_doc_schema_registry_parity_and_conditional_required_args(self) -> None:
+        doc_tools = re.findall(r"^### 5\.\d+ `([a-z]+)`", API_MD, re.MULTILINE)
+        self.assertEqual(doc_tools, list(TOOL_NAMES))
+        self.assertEqual(set(IMPLEMENTED_TOOLS) | set(UNSUPPORTED_STUB_TOOLS), set(TOOL_NAMES))
+        self.assertFalse(set(IMPLEMENTED_TOOLS) & set(UNSUPPORTED_STUB_TOOLS))
+
+        sections = dict(re.findall(r"^### 5\.\d+ `([a-z]+)`[^\n]*\n(.*?)(?=^### 5\.|\Z)", API_MD, re.MULTILINE | re.DOTALL))
+        by_name = {t["name"]: t["inputSchema"] for t in self.tools}
+        for name in TOOL_NAMES:
+            inp = DEFS[f"{name.capitalize()}Input"]
+            self.assertEqual(by_name[name].get("allOf"), inp.get("allOf"), name)
+            sec_text = sections[name]
+            for req in inp.get("required", []):
+                self.assertIn(f"`{req}` *(required", sec_text, (name, req))
+
+        cond_missing = [
+            ("act", {"session_id": SES, "action": "type"}),
+            ("act", {"session_id": SES, "action": "swipe"}),
+            ("act", {"session_id": SES, "action": "keyevent"}),
+            ("network", {"session_id": SES, "operation": "set_rules"}),
+            ("network", {"session_id": SES, "operation": "remove_rules"}),
+            ("reset", {"session_id": SES, "target": "snapshot"}),
+        ]
+        for tool_name, bad_args in cond_missing:
+            with self.subTest(tool=tool_name, args=bad_args):
+                root = {"$defs": by_name[tool_name]["$defs"]}
+                self.assertTrue(validate(bad_args, by_name[tool_name], root))
 
 
 class ErrorShapeContractTests(unittest.TestCase):

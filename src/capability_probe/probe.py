@@ -4,6 +4,7 @@ Honesty rules:
 - Never silently fall back to slow QEMU TCG emulation.
 - `render` mode is not real Android.
 - `device` mode has no VM snapshots.
+- `atl` mode is a translated app process, not a phone OS (no UI tree).
 """
 
 from __future__ import annotations
@@ -18,71 +19,30 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 
-RENDER_FEATURES = [
-    "ui_tree",
-    "tree_diff",
-    "semantic_act",
-    "screenshot",
-    "logs",
-    "network_mock",
-    "time_mock",
-    "locale_mock",
-    "location_mock",
-    "fast_reset",
-    "app_data_reset",
-]
+RENDER_FEATURES = ["ui_tree", "tree_diff", "semantic_act", "screenshot", "logs", "network_mock",
+    "time_mock", "locale_mock", "location_mock", "fast_reset", "app_data_reset"]
 
-RENDER_UNSUPPORTED = [
-    "vm_snapshot",
-    "native_ndk_binaries",
-    "webview_chromium_parity",
-    "binder_ipc_multiprocess",
-    "hardware_sensors",
-]
+RENDER_UNSUPPORTED = ["vm_snapshot", "native_ndk_binaries", "webview_chromium_parity",
+    "binder_ipc_multiprocess", "hardware_sensors"]
 
-EMULATOR_FEATURES = [
-    "ui_tree",
-    "tree_diff",
-    "semantic_act",
-    "screenshot",
-    "logs",
-    "network_mock",
-    "https_mitm",
-    "time_mock",
-    "locale_mock",
-    "location_mock",
-    "vm_snapshot",
-    "fast_reset",
-    "app_data_reset",
-    "native_ndk_binaries",
-    "webview_chromium_parity",
-    "binder_ipc_multiprocess",
-]
+EMULATOR_FEATURES = ["ui_tree", "tree_diff", "semantic_act", "screenshot", "logs", "network_mock",
+    "https_mitm", "time_mock", "locale_mock", "location_mock", "vm_snapshot", "fast_reset",
+    "app_data_reset", "native_ndk_binaries", "webview_chromium_parity", "binder_ipc_multiprocess"]
 
 EMULATOR_UNSUPPORTED = ["hardware_sensors"]
 
-DEVICE_FEATURES = [
-    "ui_tree",
-    "tree_diff",
-    "semantic_act",
-    "screenshot",
-    "logs",
-    "network_mock",
-    "app_data_reset",
-    "native_ndk_binaries",
-    "webview_chromium_parity",
-    "binder_ipc_multiprocess",
-    "hardware_sensors",
-]
+DEVICE_FEATURES = ["ui_tree", "tree_diff", "semantic_act", "screenshot", "logs", "network_mock",
+    "app_data_reset", "native_ndk_binaries", "webview_chromium_parity", "binder_ipc_multiprocess",
+    "hardware_sensors"]
 
-DEVICE_UNSUPPORTED = [
-    "https_mitm",
-    "time_mock",
-    "locale_mock",
-    "location_mock",
-    "vm_snapshot",
-    "fast_reset",
-]
+ATL_FEATURES = ["screenshot", "logs", "app_data_reset"]
+
+ATL_UNSUPPORTED = ["ui_tree", "tree_diff", "semantic_act", "network_mock", "https_mitm",
+    "time_mock", "locale_mock", "location_mock", "vm_snapshot", "fast_reset",
+    "webview_chromium_parity", "binder_ipc_multiprocess", "hardware_sensors"]
+
+DEVICE_UNSUPPORTED = ["https_mitm", "time_mock", "locale_mock", "location_mock", "vm_snapshot",
+    "fast_reset"]
 
 
 def _utc_now_rfc3339() -> str:
@@ -354,7 +314,23 @@ class CapabilityProbe:
                 "details": {"adb_bin": adb_info["adb_bin"]},
             }
 
-        modes = {"render": render_cap, "emulator": emu_cap, "device": dev_cap}
+        # ATL mode: APK Starter extracted under ~/atl-proto (docs/ATL-MODE.md).
+        atl_bin = os.path.expanduser(
+            "~/atl-proto/squashfs-root/usr/lib/apk-starter/bin/apk-starter")
+        atl_found = self.hooks.path_exists(atl_bin)
+        atl_cap = {
+            "available": bool(atl_found),
+            "features": list(ATL_FEATURES) if atl_found else [],
+            "blocker": None if atl_found else "CAPABILITY_UNSUPPORTED",
+            "hint": None if atl_found else
+                    "Install APK Starter/ATL (docs/ATL-MODE.md); explicit mode=atl only",
+            "details": {"apk_starter": atl_bin if atl_found else None,
+                        "one_app_at_a_time": True, "play_services": False,
+                        "not_a_phone_os": True},
+        }
+
+        modes = {"render": render_cap, "emulator": emu_cap,
+                 "device": dev_cap, "atl": atl_cap}
         selected, reason, unsupported = _select_mode(modes, preferred_mode)
 
         return {
@@ -373,8 +349,9 @@ def _select_mode(
         "render": list(RENDER_UNSUPPORTED),
         "emulator": list(EMULATOR_UNSUPPORTED),
         "device": list(DEVICE_UNSUPPORTED),
+        "atl": list(ATL_UNSUPPORTED),
     }
-    if preferred in ("render", "emulator", "device"):
+    if preferred in ("render", "emulator", "device", "atl"):
         if modes[preferred]["available"]:
             return preferred, f"Explicitly requested '{preferred}' mode is available", unsupported_map[preferred]
         return (

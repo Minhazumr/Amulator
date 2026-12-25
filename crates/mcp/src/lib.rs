@@ -42,11 +42,13 @@ impl McpServer {
     /// Handle one JSON-RPC message; None = notification, no response.
     pub fn handle_message(&mut self, msg: &Value) -> Option<Value> {
         if msg.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
-            return Some(rpc_error(msg.get("id").cloned(), -32600, "Invalid Request"));
+            return Some(rpc_error(msg.get("id").cloned(), -32600, "Invalid Request",
+                "Send a JSON object with \"jsonrpc\": \"2.0\", an \"id\", and a \"method\"."));
         }
         let id = msg.get("id").cloned()?;
         let Some(method) = msg.get("method").and_then(Value::as_str) else {
-            return Some(rpc_error(Some(id), -32600, "Invalid Request: missing method"));
+            return Some(rpc_error(Some(id), -32600, "Invalid Request: missing method",
+                "Set method to initialize, ping, tools/list, or tools/call."));
         };
         match method {
             "initialize" => {
@@ -75,13 +77,16 @@ impl McpServer {
                 Some(id),
                 -32601,
                 &format!("Method not found: {other}"),
+                "Use initialize, ping, tools/list, or tools/call; \
+                 call tools/list to see the 11 tool names.",
             )),
         }
     }
 
     fn tools_call(&mut self, id: Value, params: Option<&Value>) -> Value {
         let Some(params) = params.filter(|p| p.is_object()) else {
-            return rpc_error(Some(id), -32602, "Invalid params: expected object");
+            return rpc_error(Some(id), -32602, "Invalid params: expected object",
+                "Pass params as an object: {\"name\": <tool>, \"arguments\": {...}}.");
         };
         let tool = params.get("name").and_then(Value::as_str);
         let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
@@ -123,13 +128,16 @@ fn rpc_result(id: Value, result: Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-fn rpc_error(id: Option<Value>, code: i64, message: &str) -> Value {
+// data.hint = next action, mirroring StructuredError.hint for tool errors,
+// so an agent never gets a bare code/message with no recovery step.
+fn rpc_error(id: Option<Value>, code: i64, message: &str, hint: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id.unwrap_or(Value::Null),
-           "error": {"code": code, "message": message}})
+           "error": {"code": code, "message": message, "data": {"hint": hint}}})
 }
 
 pub fn parse_error(message: &str) -> Value {
-    rpc_error(None, -32700, &format!("Parse error: {message}"))
+    rpc_error(None, -32700, &format!("Parse error: {message}"),
+              "Send one valid JSON object per line (newline-delimited JSON-RPC).")
 }
 
 #[cfg(test)]
@@ -164,6 +172,13 @@ mod tests {
             stub["result"]["structuredContent"]["error"]["code"],
             "CAPABILITY_UNSUPPORTED"
         );
+        // JSON-RPC errors carry a next action in error.data.hint.
+        let bad = s
+            .handle_message(&json!({"jsonrpc":"2.0","id":5,"method":"nope/nope"}))
+            .unwrap();
+        assert_eq!(bad["error"]["code"], -32601);
+        assert!(bad["error"]["data"]["hint"].as_str().unwrap().contains("tools/list"));
+        assert!(parse_error("x")["error"]["data"]["hint"].as_str().unwrap().contains("Send"));
         // Notification: no response.
         assert!(s
             .handle_message(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}))

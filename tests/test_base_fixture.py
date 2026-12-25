@@ -28,6 +28,13 @@ class BaseFixtureTest(unittest.TestCase):
         self.assertEqual(
             hashlib.sha256(png.read_bytes()).hexdigest(),
             "816d06727157269f2872b3bbede671e9f8fcb218dfe23da6512469a6224c6fac")
+        render_doc = load_fixture_doc("render-app")
+        self.assertTrue(render_doc["is_sample_data"])
+        self.assertIn("Not a real Android app", render_doc["note"])
+        self.assertIn(
+            "sample/fixture JSON only",
+            (ROOT / "README.md").read_text(encoding="utf-8"),
+        )
 
     def test_tree_shape_and_test_tags_preserved(self):
         nodes = flatten(self.root)

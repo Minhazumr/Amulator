@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import io
 import pathlib
+import uuid
 import zipfile
 from typing import Any
 
@@ -22,15 +23,27 @@ MAX_ENTRY_BYTES = 512 * 1024 * 1024
 ZIP_MAGIC = b"PK\x03\x04"
 
 
-def _err(code: str, category: str, message: str, hint: str) -> dict[str, Any]:
-    return {
+def _err(
+    code: str,
+    category: str,
+    message: str,
+    hint: str,
+    capability_gap: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    out: dict[str, Any] = {
         "code": code,
         "category": category,
         "retryable": False,
         "mode": "render",
+        "capability_gap": capability_gap,
         "message": message,
         "hint": hint,
+        "audit_id": f"aud_{uuid.uuid4().hex[:16]}",
     }
+    if details:
+        out["details"] = details
+    return out
 
 
 def _is_unsafe_name(name: str) -> bool:
@@ -145,9 +158,10 @@ def classify_archive(data: bytes, filename: str = "") -> dict[str, Any]:
               "if the app loads it). Escalate those flows to emulator/device."
         )
     # The core honest verdict: bare APK/AAB is never directly renderable.
+    # Spec (tools.schema.json) uses CAPABILITY_UNSUPPORTED; preserve intake_code in details.
     report["errors"].append(
         _err(
-            "RENDER_APK_ONLY_OPAQUE",
+            "CAPABILITY_UNSUPPORTED",
             "capability",
             f"Bare {report['kind'].upper()} cannot run in render mode: "
             "Robolectric needs JVM test-classpath bytecode plus merged "
@@ -155,6 +169,8 @@ def classify_archive(data: bytes, filename: str = "") -> dict[str, Any]:
             "Rebuild a debug/test render bundle from source, or route this "
             "artifact to emulator/device"
             + (" (bundletool build-apks first for AAB)." if is_aab else "."),
+            capability_gap="robolectric_classpath",
+            details={"intake_code": "RENDER_APK_ONLY_OPAQUE"},
         )
     )
     return report

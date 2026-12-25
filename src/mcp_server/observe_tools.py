@@ -159,7 +159,6 @@ def handle_network(args: dict[str, Any]) -> None:
         capability_gap="network_mock",
         operation=op,
         stub=True,
-        is_sample_data=True,
     )
 
 
@@ -251,5 +250,4 @@ def handle_env(args: dict[str, Any]) -> None:
         capability_gap=gap,
         requested_fields=requested,
         stub=True,
-        is_sample_data=True,
     )

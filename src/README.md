@@ -1,25 +1,16 @@
-# src/ — source code (none yet)
+# src/ — Python Reference & Contract Stubs
 
-**Status: empty by design.** This scaffold contains no implementation.
-Do not describe anything below as existing; it is the planned layout
-from `../docs/ARCHITECTURE.md`, to be created feature by feature.
+Python 3 stdlib packages: render fixture/contract stub plus MCP `mode=emulator` phone-mode adb backend (RAM-gated, fake-adb tested, live online NOT_VERIFIED); no live Robolectric driver.
 
-## Planned feature packages
+## Current packages
 
-| Package | Responsibility (planned) |
+| Package | Responsibility |
 | --- | --- |
-| `control-plane/` | Session state machine, action router, structured errors |
-| `capability-probe/` | Host/target detection (KVM/WHPX/HVF, ADB, JRE) and the capability manifest |
-| `semantic-tree/` | Canonical UI-tree schema, pruning, diff engine |
-| `drivers/render/` | Robolectric/JVM driver |
-| `drivers/emulator/` | QEMU/crosvm driver + on-device companion bridge client |
-| `drivers/device/` | ADB driver |
-| `mcp-server/` | MCP tools: `capabilities`, `install_apk`, `launch`, `get_ui_tree`, `act`, `screenshot`, `logs`, `network_mock`, `set_env`, `snapshot`, `reset`, `assert` |
-| `network-mock/` | Localhost mock proxy and environment controller |
-| `snapshot/` | Snapshot/reset per mode (JVM state, VM overlay, `pm clear`) |
+| `capability_probe/` | Host/target detection (`kvm`, `adb`, `java`, OS, RAM) and `CapabilityReport` JSON CLI |
+| `render_bridge/` | Semantic-tree normalization/pruning/diff engine, 1:1 PNG stub, APK/AAB intake classification, selector/assertions, RPC framing (`normalize_worker_error()`), and `StubRenderSession` / `fixture_session()` |
+| `mcp_server/` | MCP stdio server (`initialize`, 11-tool `tools/list`); fixture/render stub plus `mode=emulator` phone backend (`session_registry.py`, `emulator_*.py`, loads `../scripts/phone_mode.py`, `RAM_GATE_BLOCKED` offline under gate, never auto-boots); `network`/`env` structured `CAPABILITY_UNSUPPORTED` |
 
-The human UI lives in `../ui/` and talks to the same control-plane
-API; it is not part of the core engine.
+Planned drivers (`device/` ADB, live Robolectric `render` worker) remain unimplemented; the human UI lives in `../app/` and `../ui/`.
 
 ## Rules when code lands here
 

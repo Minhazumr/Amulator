@@ -9,32 +9,86 @@ from __future__ import annotations
 
 import copy
 import re
+import uuid
 from typing import Any
 
 Node = dict[str, Any]
 
+ERROR_CATEGORIES = {
+    "INVALID_ARGUMENT": "validation",
+    "IDEMPOTENCY_CONFLICT": "validation",
+    "SESSION_NOT_FOUND": "session",
+    "SESSION_EXPIRED": "session",
+    "SESSION_BUSY": "session",
+    "CAPABILITY_UNSUPPORTED": "capability",
+    "NO_HARDWARE_VIRT": "capability",
+    "NO_ADB_DEVICE": "capability",
+    "DEVICE_UNAUTHORIZED": "capability",
+    "DEVICE_OFFLINE": "target",
+    "RAM_GATE_BLOCKED": "capability",
+    "ABI_MISMATCH": "target",
+    "APK_INVALID": "validation",
+    "INSTALL_FAILED": "target",
+    "LAUNCH_FAILED": "target",
+    "APP_CRASHED": "target",
+    "ELEMENT_NOT_FOUND": "selector",
+    "AMBIGUOUS_SELECTOR": "selector",
+    "ELEMENT_NOT_ACTIONABLE": "selector",
+    "SNAPSHOT_NOT_FOUND": "target",
+    "SNAPSHOT_EXISTS": "validation",
+    "ASSERTION_FAILED": "target",
+    "TIMEOUT": "timeout",
+    "PATH_TRAVERSAL_BLOCKED": "security",
+    "SECURITY_POLICY_DENIED": "security",
+    "INTERNAL_ERROR": "internal",
+}
+_RETRYABLE_CODES = frozenset({
+    "SESSION_BUSY",
+    "NO_ADB_DEVICE",
+    "DEVICE_UNAUTHORIZED",
+    "DEVICE_OFFLINE",
+    "RAM_GATE_BLOCKED",
+    "LAUNCH_FAILED",
+    "APP_CRASHED",
+    "ELEMENT_NOT_FOUND",
+    "ELEMENT_NOT_ACTIONABLE",
+    "TIMEOUT",
+    "INTERNAL_ERROR",
+})
+
 
 class SelectorError(Exception):
-    """Structured selector failure mirroring the MCP error envelope fields."""
+    """Structured error matching spec/tools.schema.json StructuredError fields."""
 
     def __init__(self, code: str, message: str, hint: str, **details: Any):
         super().__init__(message)
         self.code = code
-        self.category = "selector"
-        self.retryable = code in ("ELEMENT_NOT_FOUND", "ELEMENT_NOT_ACTIONABLE")
+        self.category = ERROR_CATEGORIES.get(code, "selector")
+        self.retryable = code in _RETRYABLE_CODES
+        self.mode = details.pop("mode", "render")
+        cap_gap = details.pop("capability_gap", None)
+        if code == "CAPABILITY_UNSUPPORTED" and cap_gap is None:
+            cap_gap = "stub_unimplemented"
+        self.capability_gap = cap_gap
+        self.audit_id = details.pop("audit_id", None) or f"aud_{uuid.uuid4().hex[:16]}"
         self.message = message
         self.hint = hint
         self.details = details
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "code": self.code,
             "category": self.category,
             "retryable": self.retryable,
+            "mode": self.mode,
+            "capability_gap": self.capability_gap,
             "message": self.message,
             "hint": self.hint,
-            "details": self.details,
+            "audit_id": self.audit_id,
         }
+        if self.details:
+            out["details"] = dict(self.details)
+        return out
 
 
 def flatten(root: Node) -> list[Node]:
@@ -94,7 +148,7 @@ def _matches(node: Node, sel: dict[str, Any]) -> bool:
     if "node_ref" in sel and node.get("ref") != sel["node_ref"]:
         return False
     if "resource_id" in sel:
-        rid = node.get("resource_id") or ""
+        rid = node.get("resource_id") or node.get("test_tag") or ""
         # Accept short ("login_btn") and full ("pkg:id/login_btn") forms.
         if rid != sel["resource_id"] and rid.rsplit("/", 1)[-1] != sel["resource_id"]:
             return False
