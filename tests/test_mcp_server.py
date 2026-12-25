@@ -22,6 +22,7 @@ _FAKE_REPORT = {
         "render": {"available": False, "features": [], "blocker": "CAPABILITY_UNSUPPORTED", "hint": "stub"},
         "emulator": {"available": False, "features": [], "blocker": "NO_HARDWARE_VIRT", "hint": "stub"},
         "device": {"available": False, "features": [], "blocker": "NO_ADB_DEVICE", "hint": "stub"},
+        "atl": {"available": False, "features": [], "blocker": "CAPABILITY_UNSUPPORTED", "hint": "stub"},
     },
     "unsupported_in_selected_mode": [],
 }
@@ -96,7 +97,7 @@ class McpServerContractTests(unittest.TestCase):
         launch = self._call("launch", {"package_name": "sample"}, 20)
         self.assertFalse(launch["isError"], launch)
         out = launch["structuredContent"]["output"]
-        self.assertTrue(out["stub"] and out["is_sample_data"])
+        self.assertTrue(launch["_meta"]["stub"] and launch["_meta"]["is_sample_data"])
         sid = out["session_id"]
         self.assertIn("root", out["initial_tree"])
 
@@ -108,7 +109,7 @@ class McpServerContractTests(unittest.TestCase):
         act = self._call("act", {"session_id": sid, "action": "tap",
                                  "selector": {"resource_id": "new_note_btn"}}, 22)
         self.assertFalse(act["isError"], act)
-        self.assertTrue(act["structuredContent"]["output"]["ok"])
+        self.assertTrue(act["structuredContent"]["ok"])
 
         # AM-03 via MCP: non-clickable tap + invalid regex are structured
         # errors, not crashes / silent success.
@@ -159,7 +160,7 @@ class McpServerContractTests(unittest.TestCase):
                          "SESSION_NOT_FOUND")
         fixture = self._call("install", {"apk_path": "base-dashboard"}, 32)
         self.assertFalse(fixture["isError"], fixture)
-        self.assertTrue(fixture["structuredContent"]["output"]["stub"])
+        self.assertTrue(fixture["_meta"]["stub"] and fixture["_meta"]["is_sample_data"])
 
     def test_unknown_tool_returns_invalid_argument_error(self) -> None:
         resp = self.server.handle_message(
